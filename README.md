@@ -42,6 +42,8 @@ first, which don't count toward that limit, and remembers every search for a day
   then starts after a 10-second countdown, without another click. Its video begins under the last 4
   seconds, with the sound fading in, so a quiet opening is over sooner. **Wait** stops the countdown
   and **Start now** starts it again. Refreshing the host screen means one more click.
+- Each guest can have two songs waiting in the queue. More go on the guest's own list, and join the queue by
+  themselves, in the order they were added, when a spot opens.
 - YouTube doesn't let every video play on other sites. The app leaves out the ones
   YouTube marks, skips any that still fail, and keeps the singer's place while they pick another.
 - Phones keep a list of the last 50 songs under **Already sung**, including ones the host skipped.

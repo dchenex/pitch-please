@@ -91,6 +91,12 @@ label { font-weight: 500; display: grid; gap: 6px; }
 #shot iframe { display: block; width: 100%; height: 100%; border: 0; }
 a.back { display: inline-flex; align-items: center; justify-content: center; color: inherit; -webkit-tap-highlight-color: transparent; }
 #welcome-top:not([hidden]) + .pad { padding-top: 9dvh !important; }
+.icon { flex: none; display: block; border-radius: 9px; }
+.finder .icon { align-self: center; }
+.crumb .icon { margin-left: auto; }
+.place { position: relative; }
+.place .icon { position: absolute; top: 20px; right: 20px; }
+#line-top:not([hidden]) + .place .icon { top: -43px; }
 .finder .back { align-self: center; }
 .crumb[hidden] { display: none; }
 #line-top + .place { padding-top: 24px; }
@@ -123,6 +129,9 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 .remote .sung { padding: 0; }
 .guest .songs li > button { flex: none; width: 44px; min-height: 44px; padding: 0; background: var(--quiet); }
 .rule { font-size: 14px; }
+#own { padding-top: 22px; }
+#own h2, #own .rule { padding: 0 20px; }
+#own .rule { margin-top: 4px; font-size: 15px; }
 :is(.bar, .foot) .rule { font-size: 15px; text-align: center; }
 .place h1 { font-size: 44px; }
 .songs { list-style: none; margin: 0; padding: 4px 20px; }

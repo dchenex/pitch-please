@@ -26,6 +26,7 @@ let latest = 0;
 let shelves = null; // playlists from the karaoke channels, once they arrive
 let featured = []; // songs from the first one
 
+const listed = () => room.lists.filter((entry) => entry.guestId === me.id);
 const mine = () => room.queue.filter((entry) => entry.guestId === me.id);
 const call = (action, body = {}) => api(`rooms/${code}/${action}`, { token: me.token, body });
 const count = (n) => `${n} ${n === 1 ? 'song' : 'songs'}`;
@@ -77,7 +78,7 @@ function render() {
   if (!me) {
     $('where').textContent = `You're at ${room.name || 'the party'}. Room ${room.code}.`;
     $('join').hidden = false;
-    $('rule').textContent = `You can have ${count(room.maxWaiting)} in line at a time.`;
+    $('rule').textContent = `You can have ${count(room.maxWaiting)} in the queue at a time. Add more to your own list, and they join the queue as you sing.`;
     $('welcome-top').hidden = false;
     return show('welcome');
   }
@@ -96,7 +97,9 @@ function render() {
   }
   if (refused && refused.id !== before.refused) { swapping = refused.id; picking = 'find'; }
   if (refused && !entry && !singing && !picking) swapping = refused.id;
-  before = { up, refused: refused?.id, songs: songs.map((song) => song.id) };
+  const moved = songs.find((song) => before.list?.includes(song.id));
+  if (moved) say(`${moved.title} moved from your list to the queue.`);
+  before = { up, refused: refused?.id, songs: songs.map((song) => song.id), list: listed().map((song) => song.id) };
 
   const waits = room.queue.length;
   $('spot-place').textContent = singing ? "You're on"
@@ -106,14 +109,12 @@ function render() {
   $('spot').classList.toggle('yours', Boolean(singing || entry));
   const swap = songs.find((song) => song.id === swapping);
   problem($('find-note'), swap && `"${swap.title}" won't play at this party. Pick another and you'll keep your spot.`);
-  $('submit').textContent = swap ? 'Use this song' : 'Get in line';
-  const full = !refused && later.length >= room.maxWaiting; // still free to look around, but not to add
-  const limit = `You have ${count(later.length)} in line, which is the limit. You can add another after you sing.`;
-  $('submit').hidden = full;
-  problem($('c-rule'), full && limit);
-  $('l-rule').textContent = full ? limit
-    : later.length ? `You have ${later.length} of ${count(room.maxWaiting)} in line.` : `You can have ${count(room.maxWaiting)} in line at a time.`;
-  $('l-add').textContent = refused ? 'Pick another video' : full ? 'Browse songs' : songs.length || singing ? 'Add another song' : 'Add a song';
+  const full = !refused && later.length >= room.maxWaiting; // the next song goes on the guest's own list
+  $('submit').textContent = swap ? 'Use this song' : full ? 'Add to your list' : 'Get in line';
+  problem($('c-rule'), full && `You have ${count(later.length)} in the queue already. This one waits on your list and joins when a spot opens.`);
+  $('l-rule').textContent = full ? `You have ${count(later.length)} in the queue, the most at a time. More go on your list.`
+    : later.length ? `You have ${later.length} of ${count(room.maxWaiting)} in the queue.` : `You can have ${count(room.maxWaiting)} in the queue at a time.`;
+  $('l-add').textContent = refused ? 'Pick another video' : songs.length || singing ? 'Add another song' : 'Add a song';
   if (entry || singing) watching = false;
 
   if (picking === 'confirm') return show('confirm');
@@ -131,20 +132,24 @@ function render() {
     ...(room.now ? [waiting(room.now, 'Singing now')] : []),
     ...room.queue.map((song) => waiting(song, song.blocked ? 'Picking again' : ''))
   ]);
+  $('own').hidden = !listed().length;
+  $('own-rule').textContent = `Only ${room.maxWaiting} of your songs can wait in the queue at a time. The next one here joins by itself when a spot opens.`;
+  glide($('own-list'))(listed().map((song) => waiting(song)));
   sung(room.history, coverOf);
   show('line');
-  if (fresh) $('l-list').querySelector('.fresh')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (fresh) $('line').querySelector('.fresh')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
 /** One song in the line. The guest's own can be taken off. */
 function waiting(song, tag) {
-  const own = song.guestId === me.id && song.id !== room.now?.id;
+  const list = room.lists.some((item) => item.id === song.id);
+  const own = song.guestId === me.id && song.id !== room.now?.id && !list;
   const row = el('li', {},
     el('img', { className: 'art', src: coverOf(song), alt: '', onerror: (event) => event.target.classList.add('none') }),
     el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer)),
     tag ? el('em', {}, tag) : null,
     own ? leaving(song) : null);
-  row.classList.toggle('yours', song.guestId === me.id);
+  row.classList.toggle('yours', song.guestId === me.id && !list);
   row.classList.toggle('fresh', song.id === fresh);
   row.dataset.id = song.id;
   return row;
@@ -409,14 +414,14 @@ for (const id of ['back', 'find-back', 'line-back']) $(id).onclick = goBack;
 $('swap').onclick = () => { [$('song').value, $('artist').value] = [$('artist').value, $('song').value]; naming(); };
 $('submit').onclick = () => tap($('submit'), async () => {
   if (!$('song').value.trim()) throw new Error('Add the name of the song.');
-  const had = new Set(mine().map((song) => song.id));
+  const had = new Set([...mine(), ...listed()].map((song) => song.id));
   adding = true;
   const sent = call('song', { replace: swapping, videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
   // The button flickers in the party's colors before the line shows the song in the same ones.
   const view = await Promise.all([sent, flash($('submit'), 300)]).then(([answer]) => answer).finally(() => {
     adding = false;
   });
-  fresh = view.queue.find((song) => song.guestId === me.id && !had.has(song.id))?.id ?? swapping;
+  fresh = [...view.queue, ...view.lists].find((song) => song.guestId === me.id && !had.has(song.id))?.id ?? swapping;
   setTimeout(() => { fresh = null; }, 1700);
   picking = null;
   swapping = null;

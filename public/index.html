@@ -40,6 +40,7 @@
       <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search songs or paste a YouTube link" placeholder="Song, artist or YouTube link">
       <button type="button" id="clear" aria-label="Clear search" hidden><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2L14 14M14 2L2 14"/></svg></button>
     </form>
+    <img class="icon" src="/icon.svg" alt="Pitch, Please" width="40" height="40">
   </div>
   <p id="find-note" role="status" hidden></p>
   <div id="results" aria-live="polite"></div>
@@ -47,7 +48,7 @@
 </section>
 
 <section id="confirm" hidden>
-  <div class="crumb"><button type="button" class="back" id="back" aria-label="Back to songs"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3L5.5 10L12.5 17"/></svg></button><p id="c-note" role="status" hidden></p></div>
+  <div class="crumb"><button type="button" class="back" id="back" aria-label="Back to songs"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3L5.5 10L12.5 17"/></svg></button><p id="c-note" role="status" hidden></p><img class="icon" src="/icon.svg" alt="Pitch, Please" width="40" height="40"></div>
   <div id="shot"></div>
   <div class="pad grow">
     <div class="playing"><img id="c-art" class="art" alt="" hidden><div><p id="c-title" class="big"></p><p id="c-artist" class="mid"></p></div></div>
@@ -64,8 +65,9 @@
 
 <section id="line" hidden>
   <div class="crumb" id="line-top" hidden><button type="button" class="back" id="line-back" aria-label="Back to songs"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3L5.5 10L12.5 17"/></svg></button></div>
-  <div class="place pad" style="gap:4px"><p id="l-singer" style="font-size:18px;font-weight:700"></p><h1 id="l-place"></h1><p id="l-song" style="font-size:17px;margin-top:6px"></p></div>
+  <div class="place pad" style="gap:4px"><img class="icon" src="/icon.svg" alt="Pitch, Please" width="40" height="40"><p id="l-singer" style="font-size:18px;font-weight:700"></p><h1 id="l-place"></h1><p id="l-song" style="font-size:17px;margin-top:6px"></p></div>
   <ol class="songs" id="l-list"></ol>
+  <div id="own" hidden><h2>Your list</h2><p id="own-rule" class="rule"></p><ol class="songs" id="own-list"></ol></div>
   <details class="sung" id="sung" hidden><summary id="sung-count"></summary><ol class="songs" id="history"></ol></details>
   <div class="pad bar push"><p id="l-rule" class="rule" role="status"></p><button class="main" id="l-add">Add another song</button></div>
 </section>
