@@ -11,7 +11,7 @@
 <body class="host">
 <main id="start" hidden>
   <h1 class="brand"><img src="/logo.svg" alt="Pitch, Please" width="1281" height="350"></h1>
-  <p style="font-size:22px">Put this screen on your TV. Guests scan a code, pick a song and get in line.</p>
+  <p>Put this on your TV. Guests scan to sing.</p>
   <form id="create">
     <label>Party name (optional)<input id="party-name" maxlength="40" autocomplete="off" placeholder="Daniel's party"></label>
     <button class="main" id="open" style="min-height:62px;font-size:21px">Start the party</button>
@@ -60,6 +60,7 @@
     <div id="undo" role="status" hidden><span id="undo-text"></span><button id="undo-button">Undo</button></div>
     <div id="manage" hidden><button class="line" id="blocked">Video won't play</button><button class="danger" id="end">End the party</button></div>
     <div id="scan"><div><span>Join now</span><b id="room-code"></b></div><img id="qr" alt="QR code that opens the party on a phone"><small>Or go to <b id="address"></b></small></div>
+    <img id="mark" src="/mark.svg" alt="Pitch, Please" width="1281" height="350">
   </aside>
 </main>
 <div class="toast" id="toast" role="alert" hidden></div>

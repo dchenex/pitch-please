@@ -12,6 +12,11 @@ let canSearch = false;
 let fixing = null; // 'ask' or 'find' while the host deals with a video that won't play
 let fixId = null;
 let turn = 0;
+// Where the letters sit inside logo.svg and mark.svg, as shares of each picture.
+const LOGO_NAME = 0.9375;
+const LOGO_EDGE = 0.0312;
+const LOGO_TOP = 0.3943;
+const MARK_NAME = 0.8760;
 const COUNTDOWN = 5; // seconds the next singer gets to reach the microphone
 let started = false; // someone clicked start in this window, so later songs may start by themselves
 let held = false; // the host asked the countdown to wait
@@ -318,21 +323,38 @@ $('create').addEventListener('submit', async (event) => {
   $('open').disabled = false;
 });
 
-/** A short opener over the party screen. A click or a key skips it. */
+/** A short opener over the party screen, ending with the name in its corner. A click or a key skips it. */
 function celebrate(name) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const bars = el('div', {}, ...Array.from({ length: 28 }, (_, i) => {
+  const bars = el('div', { className: 'bars' }, ...Array.from({ length: 28 }, (_, i) => {
     const bar = el('i');
     bar.style.setProperty('--top', (0.35 + 0.6 * Math.abs(Math.sin(i * 1.7))).toFixed(2));
     bar.style.animationDelay = `${(0.3 + (i % 7) * 0.06).toFixed(2)}s`;
     return bar;
   }));
   // Its own address, so the logo plays from the beginning.
-  const intro = el('div', { id: 'intro' }, bars, el('img', { src: `/logo.svg?${Date.now()}`, alt: '' }), name ? el('p', {}, name) : null);
-  const done = () => { clearTimeout(timer); removeEventListener('keydown', done); intro.remove(); };
-  const timer = setTimeout(done, 3700);
+  const logo = el('img', { src: `/logo.svg?${Date.now()}`, alt: '' });
+  const intro = el('div', { id: 'intro' }, el('div', { className: 'stage' }, bars), logo, name ? el('p', {}, name) : null);
+  const done = () => {
+    clearTimeout(timer);
+    removeEventListener('keydown', done);
+    intro.remove();
+    $('party').classList.remove('opening');
+  };
+  const settle = () => {
+    const from = logo.getBoundingClientRect();
+    const to = $('mark').getBoundingClientRect();
+    // Line the letters up: both pictures end with the same "e", LOGO_EDGE from the logo's own right side.
+    const scale = (to.width * MARK_NAME) / (from.width * LOGO_NAME);
+    const x = to.right - from.left - from.width * (1 - LOGO_EDGE) * scale;
+    const y = to.top - from.top - from.height * LOGO_TOP * scale;
+    intro.classList.add('leaving');
+    logo.animate({ transform: ['none', `translate(${x}px, ${y}px) scale(${scale})`] }, { duration: 900, easing: 'cubic-bezier(.6, 0, .2, 1)', fill: 'forwards' }).finished.then(done, () => {});
+  };
+  let timer = setTimeout(settle, 3200);
   intro.onclick = done;
   addEventListener('keydown', done);
+  $('party').classList.add('opening');
   document.body.append(intro);
 }
 
