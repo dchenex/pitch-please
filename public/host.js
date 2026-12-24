@@ -1,0 +1,202 @@
+import { $, api, el, follow, store } from './common.js';
+import { videoShades } from './color.js';
+
+let host = store.get('pp-host');
+let room = null;
+let editing = false;
+let removed = null;
+let playingId = null; // the song this window's player has loaded
+let player = null;
+let playerReady = false;
+let starting = Promise.resolve(); // settles once the server knows which song is on
+
+const send = (action, extra = {}) => api(`rooms/${host.code}/host`, { token: host.hostToken, body: { action, ...extra } })
+  .then((view) => { room = view; render(); }, (error) => { say(error.message); throw error; });
+const quiet = (promise) => promise.catch(() => {});
+
+function say(message, ms = 7000) {
+  $('toast').textContent = message;
+  $('toast').hidden = false;
+  clearTimeout(say.timer);
+  say.timer = setTimeout(() => { $('toast').hidden = true; }, ms);
+}
+
+/* The YouTube player */
+
+const youtube = new Promise((resolve, reject) => {
+  window.onYouTubeIframeAPIReady = () => resolve(window.YT);
+  document.head.append(el('script', { src: 'https://www.youtube.com/iframe_api', onerror: () => reject(new Error("YouTube didn't load. Check the internet connection and refresh.")) }));
+});
+youtube.catch((error) => say(error.message, 60000));
+
+async function load(song) {
+  playingId = song.id;
+  const YT = await youtube;
+  if (playingId !== song.id) return;
+  if (player) {
+    if (playerReady) player.loadVideoById(song.videoId);
+    return;
+  }
+  const slot = el('div');
+  $('video').replaceChildren(slot);
+  player = new YT.Player(slot, {
+    width: '100%', height: '100%', videoId: song.videoId,
+    playerVars: { autoplay: 1, playsinline: 1, rel: 0, origin: location.origin },
+    events: {
+      onReady: () => {
+        playerReady = true;
+        const wanted = room?.now;
+        if (wanted && wanted.id === playingId && wanted.id !== song.id) player.loadVideoById(wanted.videoId);
+        else player.playVideo();
+      },
+      onStateChange: ({ data }) => {
+        const now = room?.now;
+        if (!now || now.id !== playingId) return;
+        if (data === YT.PlayerState.ENDED) quiet(send('finish', { id: now.id }));
+        else if (data === YT.PlayerState.PLAYING && !room.playing) quiet(send('play', { id: now.id }));
+        else if (data === YT.PlayerState.PAUSED && room.playing) quiet(send('pause', { id: now.id }));
+      },
+      onError: async ({ data }) => {
+        if (data === 153) return say(`YouTube won't play on this address. Open http://localhost:${location.port || 80}/host on this computer instead.`, 60000);
+        const failed = playingId;
+        await starting; // YouTube can refuse a video before the server has answered
+        if (failed && room?.now?.id === failed && failed === playingId) quiet(send('blocked', { id: playingId }));
+      }
+    }
+  });
+}
+
+function stop() {
+  playingId = null;
+  if (playerReady) player.stopVideo();
+}
+
+/* The screen */
+
+let colorFor = null;
+async function paint(song) {
+  const videoId = song?.videoId ?? null;
+  if (videoId === colorFor) return;
+  colorFor = videoId;
+  const colors = videoId ? await videoShades(videoId) : null;
+  if (colorFor !== videoId) return;
+  const set = (name, rgb) => (rgb ? document.body.style.setProperty(name, `rgb(${rgb.join(' ')})`) : document.body.style.removeProperty(name));
+  set('--page', colors?.page);
+  set('--panel', colors?.panel);
+}
+
+function text(id, value) {
+  $(id).textContent = value ?? '';
+  $(id).hidden = !value;
+}
+
+function render() {
+  if (!room) return;
+  const { now, queue, notice } = room;
+  if (playingId && now?.id !== playingId) stop();
+  const live = Boolean(now) && now.id === playingId;
+  const next = queue.find((song) => song.id === room.nextId);
+  const song = now ?? next;
+  paint(song);
+
+  $('panel').hidden = live;
+  $('video').style.visibility = live ? 'visible' : 'hidden';
+  $('now').hidden = !live;
+  if (live) {
+    text('n-title', now.title);
+    text('n-artist', now.artist);
+    text('n-singer', `Sung by ${now.singer}`);
+    $('toggle').textContent = room.playing ? 'Pause' : 'Play';
+  }
+  text('p-note', notice && `${notice.title} wouldn't play here. ${notice.singer}, pick another on your phone.`);
+  text('p-lead', now ? 'Paused song' : next ? 'Next song' : '');
+  text('p-title', song ? song.title : 'The stage is open');
+  $('p-title').classList.toggle('long', (song?.title.length ?? 0) > 24);
+  text('p-artist', song?.artist);
+  text('p-singer', now ? `Sung by ${now.singer}` : next ? `Sung by ${next.singer}${next.ready ? ', on the way' : ''}` : 'Scan the code and pick a song.');
+  $('play-next').hidden = !song;
+  $('play-next').textContent = now ? 'Play it from the top' : 'Start the song';
+
+  $('edit').textContent = editing ? 'Done' : 'Edit line';
+  $('edit').setAttribute('aria-pressed', editing);
+  $('end').hidden = !editing;
+  const focus = document.activeElement?.dataset?.key;
+  $('queue').replaceChildren(...queue.map((item, i) => el('li', {},
+    el('div', {}, el('b', {}, item.title), item.artist ? el('span', {}, item.artist) : null,
+      el('small', {}, item.blocked ? `${item.singer} is picking another video` : item.singer)),
+    editing ? el('div', { className: 'moves' },
+      move('up', 'M9 16V3M3 9L9 3L15 9', `Move ${item.title} up`, i === 0, () => send('move', { id: item.id, index: i - 1 })),
+      move('down', 'M9 2V15M3 9L9 15L15 9', `Move ${item.title} down`, i === queue.length - 1, () => send('move', { id: item.id, index: i + 1 })),
+      move('remove', 'M3 3L15 15M15 3L3 15', `Remove ${item.title}`, false, async () => { await send('remove', { id: item.id }); removed = item; render(); })
+    ) : null
+  )));
+  if (!queue.length) $('queue').append(el('li', {}, el('div', { style: 'font-size:20px' }, 'Nobody is waiting. The next scan goes straight to the front.')));
+  if (focus) document.querySelector(`[data-key="${CSS.escape(focus)}"]:not(:disabled)`)?.focus();
+  $('undo').hidden = !removed;
+  if (removed) $('undo-text').textContent = `Removed ${removed.title}`;
+
+  function move(kind, path, name, disabled, work) {
+    const button = el('button', { 'aria-label': name, disabled, onclick: () => quiet(work()) });
+    button.dataset.key = name;
+    button.innerHTML = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="${path}"/></svg>`;
+    return button;
+  }
+}
+
+$('play-next').onclick = () => {
+  const song = room.now ?? room.queue.find((item) => item.id === room.nextId);
+  if (!song) return;
+  removed = null;
+  const sent = room.now ? send('play', { id: song.id }) : send('start', { id: song.id });
+  // Load right away: browsers only allow sound that begins with a click.
+  load(song).catch((error) => say(error.message));
+  starting = sent.catch(() => { if (playingId === song.id) stop(); render(); });
+};
+$('toggle').onclick = () => { if (playerReady) room.playing ? player.pauseVideo() : player.playVideo(); };
+$('finish').onclick = () => room.now && quiet(send('finish', { id: room.now.id }));
+$('blocked').onclick = () => room.now && quiet(send('blocked', { id: room.now.id }));
+$('edit').onclick = () => { editing = !editing; removed = null; render(); };
+$('undo-button').onclick = () => { const { id } = removed; removed = null; quiet(send('undo', { id })); render(); };
+let sure = 0;
+$('end').onclick = () => {
+  if (Date.now() - sure > 4000) {
+    sure = Date.now();
+    $('end').textContent = 'Tap again to end the party';
+    setTimeout(() => { $('end').textContent = 'End the party'; }, 4000);
+    return;
+  }
+  store.drop('pp-host');
+  location.reload();
+};
+
+$('create').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  $('open').disabled = true;
+  try {
+    host = await api('rooms', { body: { name: $('party-name').value } });
+    store.set('pp-host', host);
+    await open();
+  } catch (error) { say(error.message); }
+  $('open').disabled = false;
+});
+
+async function open() {
+  const { joinUrl } = await api(`rooms/${host.code}/host`, { token: host.hostToken });
+  $('room-code').textContent = host.code;
+  $('address').textContent = new URL(joinUrl).host;
+  $('qr').src = `/api/rooms/${host.code}/qr.svg`;
+  $('start').hidden = true;
+  $('party').hidden = false;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1') {
+    say(`Songs may not play on this address. On the party computer, open http://localhost:${location.port || 80}/host instead.`, 20000);
+  }
+  follow(host.code, (view) => { room = view; render(); }, () => { store.drop('pp-host'); location.reload(); });
+}
+
+if (host?.code) {
+  open().catch((error) => {
+    if (error.status === 403 || error.status === 404) store.drop('pp-host');
+    else say(error.message);
+    $('start').hidden = false;
+  });
+} else $('start').hidden = false;

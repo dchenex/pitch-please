@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pitch, Please host screen</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="host">
+<main id="start" hidden>
+  <h1>Pitch, Please</h1>
+  <p style="font-size:22px">Put this screen on your TV. Guests scan a code, pick a song and get in line.</p>
+  <form id="create">
+    <label>Party name (optional)<input id="party-name" maxlength="40" autocomplete="off" placeholder="Daniel's party"></label>
+    <button class="main" id="open" style="min-height:62px;font-size:21px">Start the party</button>
+  </form>
+</main>
+
+<main id="party" hidden>
+  <div id="left">
+    <h1>Pitch, Please</h1>
+    <div id="screen">
+      <div id="video"></div>
+      <div id="panel">
+        <p id="p-note" role="status" hidden></p>
+        <p id="p-lead"></p>
+        <p id="p-title" class="show"></p>
+        <p id="p-artist"></p>
+        <p id="p-singer"></p>
+        <button class="main" id="play-next">Start the song</button>
+      </div>
+    </div>
+    <div id="now" hidden>
+      <div><p id="n-title" class="show"></p><p id="n-artist"></p><p id="n-singer"></p></div>
+      <div class="controls">
+        <button class="line" id="toggle">Pause</button>
+        <button class="line" id="blocked">Video won't play</button>
+        <button class="main" id="finish">End this song</button>
+      </div>
+    </div>
+  </div>
+  <aside id="side">
+    <div id="scan"><img id="qr" alt="QR code that opens the party on a phone"><div><span>Scan to sing, or enter room</span><b id="room-code"></b><small id="address"></small></div></div>
+    <div class="top"><h2>Up next</h2><button class="line" id="edit" aria-pressed="false">Edit line</button></div>
+    <ol class="songs" id="queue"></ol>
+    <div id="undo" role="status" hidden><span id="undo-text"></span><button id="undo-button">Undo</button></div>
+    <button class="line" id="end" hidden>End the party</button>
+  </aside>
+</main>
+<div class="toast" id="toast" role="alert" hidden></div>
+<script type="module" src="/host.js"></script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { wifiAddress } from '../lib/app.js';
+import { Library } from '../lib/library.js';
+import { Rooms } from '../lib/rooms.js';
+import { splitTitle } from '../lib/titles.js';
+import { seconds, videoIdFrom, YouTube } from '../lib/youtube.js';
+import { average, contrastWithWhite, shades } from '../public/color.js';
+import { fakeYouTube } from './fake-youtube.js';
+
+const song = (n) => ({ videoId: `video-${String(n).padStart(5, '0')}`, title: `Song ${n}`, artist: 'Band' });
+function party(names = ['Ana', 'Ben', 'Cy']) {
+  const rooms = new Rooms();
+  const { code, hostToken } = rooms.create('Test');
+  const guests = names.map((name) => rooms.join(code, name));
+  guests.forEach((guest, i) => rooms.submit(code, guest.token, song(i)));
+  const host = (action, extra) => rooms.host(code, hostToken, { action, ...extra });
+  return { rooms, code, guests, host, view: () => rooms.view(code) };
+}
+const titles = (view) => view.queue.map((entry) => entry.title);
+
+test('songs play in order and a second tap on End does nothing', () => {
+  const { host, view } = party();
+  const first = view().queue[0].id;
+  host('start', { id: first });
+  assert.equal(view().now.title, 'Song 0');
+  assert.throws(() => host('start', { id: view().queue[0].id }), /no longer next/);
+  host('finish', { id: first });
+  host('start', { id: view().nextId });
+  host('finish', { id: first });
+  assert.equal(view().now.title, 'Song 1');
+});
+
+test('one waiting song per guest; changing it keeps the place', () => {
+  const { rooms, code, guests, view } = party();
+  rooms.submit(code, guests[1].token, song(9), 'Dee');
+  assert.deepEqual(titles(view()), ['Song 0', 'Song 9', 'Song 2']);
+  assert.equal(view().queue[1].singer, 'Ben and Dee');
+});
+
+test('a video that will not play is skipped and its singer keeps the front spot', () => {
+  const { rooms, code, guests, host, view } = party();
+  const id = view().nextId;
+  host('start', { id });
+  host('blocked', { id });
+  assert.equal(view().queue[0].blocked, true);
+  assert.equal(view().nextId, view().queue[1].id);
+  assert.throws(() => host('start', { id }), /won't play/);
+  rooms.submit(code, guests[0].token, song(7));
+  assert.equal(view().nextId, id);
+  assert.equal(view().notice, null);
+});
+
+test('guests can let one person go first, and leave', () => {
+  const { rooms, code, guests, view } = party();
+  rooms.yield(code, guests[0].token);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 0', 'Song 2']);
+  assert.throws(() => rooms.yield(code, guests[2].token), /Nobody else/);
+  rooms.leave(code, guests[1].token);
+  assert.deepEqual(titles(view()), ['Song 0', 'Song 2']);
+});
+
+test('the host can reorder, remove and undo; guests cannot', () => {
+  const { rooms, code, guests, host, view } = party();
+  const [a, , c] = view().queue;
+  host('move', { id: c.id, index: 0 });
+  assert.deepEqual(titles(view()), ['Song 2', 'Song 0', 'Song 1']);
+  host('remove', { id: a.id });
+  host('undo', { id: a.id });
+  assert.deepEqual(titles(view()), ['Song 2', 'Song 0', 'Song 1']);
+  for (const token of [guests[0].token, '', undefined]) assert.throws(() => rooms.host(code, token, { action: 'remove', id: a.id }), /Only the host/);
+});
+
+test('what guests see never includes a token', () => {
+  const { rooms, code, guests, view } = party();
+  const seen = JSON.stringify(view());
+  for (const secret of [rooms.get(code).hostToken, ...guests.map((g) => g.token)]) assert.ok(!seen.includes(secret));
+});
+
+test('a party survives a restart', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'pp-')), 'rooms.json');
+  const rooms = new Rooms({ file });
+  const { code } = rooms.create('');
+  rooms.submit(code, rooms.join(code, 'Ana').token, song(1));
+  rooms.save();
+  assert.deepEqual(new Rooms({ file }).view(code), rooms.view(code));
+});
+
+test('finds the video in every kind of link and rejects the rest', () => {
+  const id = 'dQw4w9WgXcQ';
+  for (const link of [`https://www.youtube.com/watch?v=${id}&t=3`, `youtu.be/${id}?si=x`, `https://m.youtube.com/watch?v=${id}`, `https://music.youtube.com/watch?v=${id}`, `https://youtube.com/shorts/${id}`, `https://www.youtube.com/embed/${id}`]) assert.equal(videoIdFrom(link), id, link);
+  for (const link of ['', 'hello', `https://evil.com/watch?v=${id}`, `https://youtube.com.evil.com/watch?v=${id}`, 'https://youtu.be/short', 'https://youtube.com/@SingKing']) assert.equal(videoIdFrom(link), null, link);
+});
+
+test('splits karaoke titles into song and artist', () => {
+  const cases = {
+    "Journey - Don&#39;t Stop Believin&#39; (Karaoke Version)": ["Don't Stop Believin'", 'Journey'],
+    'Adele - Someone Like You | Karaoke Version | KaraFun': ['Someone Like You', 'Adele'],
+    'Dancing Queen in the Style of "ABBA" with lyrics (no lead vocal)': ['Dancing Queen', 'ABBA'],
+    'ABBA - Dancing Queen - Karaoke Version from Zoom Karaoke': ['Dancing Queen', 'ABBA'],
+    'Queen - Bohemian Rhapsody (Official Video Remastered)': ['Bohemian Rhapsody', 'Queen'],
+    'Jolene by Dolly Parton (Karaoke)': ['Jolene', 'Dolly Parton'],
+    'Wannabe karaoke': ['Wannabe', '']
+  };
+  for (const [raw, [title, artist]] of Object.entries(cases)) assert.deepEqual(splitTitle(raw), { title, artist }, raw);
+});
+
+test('reads video lengths', () => {
+  assert.equal(seconds('PT4M5S'), 245);
+  assert.equal(seconds('PT1H'), 3600);
+  assert.equal(seconds(undefined), 0);
+});
+
+test('the page is a tad darker than the video and white text stays readable', () => {
+  assert.deepEqual(average([10, 20, 30, 255, 30, 40, 50, 255]), [20, 30, 40]);
+  assert.deepEqual(shades([40, 80, 100]), { panel: [40, 80, 100], page: [33, 66, 82] });
+  for (const rgb of [[255, 255, 255], [250, 230, 40], [0, 0, 0], [120, 200, 120]]) {
+    const { panel, page } = shades(rgb);
+    assert.ok(contrastWithWhite(panel) >= 4.5 && contrastWithWhite(page) > contrastWithWhite(panel), String(rgb));
+  }
+});
+
+test('repeated searches cost one YouTube search', async () => {
+  const { fetch, calls } = fakeYouTube();
+  const youtube = new YouTube({ key: 'k', fetch });
+  const [a, b] = await Promise.all([youtube.search('Mr Brightside'), youtube.search(' mr  brightside ')]);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a.map((s) => s.title), ['Mr. Brightside']);
+  assert.equal(calls.filter((c) => c.path === 'search').length, 1);
+});
+
+test('used-up searches are explained and not remembered', async () => {
+  let refuse = true;
+  const fake = fakeYouTube();
+  const youtube = new YouTube({ key: 'k', fetch: (...args) => (refuse ? new Response(JSON.stringify({ error: { errors: [{ reason: 'quotaExceeded' }] } }), { status: 403 }) : fake.fetch(...args)) });
+  await assert.rejects(async () => youtube.search('hello'), /used up/);
+  refuse = false;
+  assert.equal((await youtube.search('hello')).length, 1);
+});
+
+test('pasted links work without a key and say why a video is refused', async () => {
+  const youtube = new YouTube({ fetch: fakeYouTube().fetch });
+  assert.equal((await youtube.lookup('https://youtu.be/aaaaaaaaaa4')).artist, 'Dolly Parton');
+  await assert.rejects(youtube.lookup('https://youtu.be/aaaaaaaaaa5'), /can't play outside YouTube/);
+  await assert.rejects(youtube.lookup('https://example.com'), /doesn't look like/);
+});
+
+test('playlists leave out channels and videos that cannot be embedded', async () => {
+  const { fetch, calls } = fakeYouTube();
+  const library = new Library({ youtube: new YouTube({ key: 'k', fetch }), channels: ['good', 'blocked', '@gone'] });
+  const lists = await library.playlists({});
+  assert.deepEqual(lists.map((l) => [l.channel, l.count]), [['good', 4]]);
+  assert.equal((await library.playlist('good-hits', {})).length, 4);
+  const before = calls.length;
+  await library.playlists({});
+  assert.equal(calls.length, before);
+});
+
+test('songs already in the playlists cost no search, until someone asks for more', async () => {
+  const { fetch, calls } = fakeYouTube();
+  const library = new Library({ youtube: new YouTube({ key: 'k', fetch }), channels: ['good'] });
+  const searches = () => calls.filter((c) => c.path === 'search').length;
+  const local = await library.search('queen karaoke', {});
+  assert.equal(local.songs.length, 3);
+  assert.equal(local.more, true);
+  assert.equal(searches(), 0);
+  assert.equal((await library.search('queen', {}, true)).more, false);
+  assert.equal(searches(), 1);
+  await library.search('brightside', {});
+  assert.equal(searches(), 2);
+});
+
+test('a channel whose videos keep failing disappears from that party', async () => {
+  const library = new Library({ youtube: new YouTube({ key: 'k', fetch: fakeYouTube().fetch }), channels: ['good'] });
+  await library.playlists({});
+  const failed = ['aaaaaaaaaa1', 'aaaaaaaaaa2', 'aaaaaaaaaa3'];
+  assert.equal((await library.playlists({ failed: failed.slice(0, 1) }))[0].count, 3);
+  assert.equal((await library.playlists({ failed })).length, 0);
+  assert.equal((await library.playlists({ failed, played: ['aaaaaaaaaa4'] }))[0].count, 1);
+});
+
+test('picks the Wi-Fi address over a VPN', () => {
+  const ip = (address, internal = false) => [{ family: 'IPv4', address, internal }];
+  assert.equal(wifiAddress({ lo0: ip('127.0.0.1', true), utun3: ip('10.8.0.2'), en0: ip('192.168.1.20') }), '192.168.1.20');
+  assert.equal(wifiAddress({ lo0: ip('127.0.0.1', true) }), null);
+});
