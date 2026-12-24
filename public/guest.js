@@ -71,12 +71,12 @@ function render() {
   if (refused && !entry && !singing && !picking) swapping = refused.id;
   before = { up, refused: refused?.id, songs: songs.map((song) => song.id) };
 
-  $('spot').hidden = !singing && !entry && !room.now && !room.queue.length && !room.history.length;
-  if (singing) $('spot-place').textContent = 'Live';
-  else if (entry) $('spot-place').textContent = up || room.queue.indexOf(entry) === 0 ? 'Next' : ordinal(room.queue.indexOf(entry) + 1);
-  else $('spot-place').textContent = 'Line';
+  const waits = room.queue.length;
+  $('spot-place').textContent = singing ? "You're on"
+    : entry ? `You're ${up || room.queue.indexOf(entry) === 0 ? 'next' : ordinal(room.queue.indexOf(entry) + 1)}`
+      : waits ? `${waits} ${waits === 1 ? 'song' : 'songs'}` : '';
+  $('spot-place').hidden = !$('spot-place').textContent;
   $('spot').classList.toggle('yours', Boolean(singing || entry));
-  $('spot').setAttribute('aria-label', 'See the line');
   const swap = songs.find((song) => song.id === swapping);
   problem($('find-note'), swap && `"${swap.title}" won't play at this party. Pick another and you'll keep your spot.`);
   $('submit').textContent = swap ? 'Use this song' : 'Get in line';
