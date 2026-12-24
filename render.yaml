@@ -1,0 +1,14 @@
+# Lets Render set the server up by itself: New > Blueprint, then pick this repository.
+services:
+  - type: web
+    name: pitch-please
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: YOUTUBE_API_KEY
+        sync: false # Render asks for it, so it never sits on GitHub

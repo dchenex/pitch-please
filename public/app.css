@@ -169,6 +169,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 .art { flex: none; width: 48px; aspect-ratio: 1; border-radius: 6px; object-fit: cover; background: rgb(255 255 255 / .12); }
 .art.none { content-visibility: hidden; }
 #progress { position: absolute; inset: calc(100% + 12px) 0 auto; height: 5px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / .16); }
+.tv :focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 #played { display: block; height: 100%; background: linear-gradient(95deg, #FF4F9A, #FFB03A); transform: scaleX(0); transform-origin: left; transition: transform .25s linear; }
 #n-art { width: 120px; border-radius: 12px; }
 #n-title { font-size: clamp(28px, 2.7vw, 44px); font-weight: 600; line-height: 1.1; padding-bottom: .14em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

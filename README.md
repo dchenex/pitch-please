@@ -39,7 +39,7 @@ first, which don't count toward that limit, and remembers every search for a day
 
 - To finish, click **Edit**, then **End the party**, then **Are you sure?** That ends it on every phone too.
 - The host clicks **Start now** once, because browsers block sound until someone clicks. Every song
-  then starts after a 10-second countdown, without another click. Its video begins under the last 3
+  then starts after a 10-second countdown, without another click. Its video begins under the last 4
   seconds, with the sound fading in, so a quiet opening is over sooner. **Wait** stops the countdown
   and **Start now** starts it again. Refreshing the host screen means one more click.
 - YouTube doesn't let every video play on other sites. The app leaves out the ones
@@ -54,6 +54,32 @@ first, which don't count toward that limit, and remembers every search for a day
 ## Host controls on a phone
 
 On the big screen, press **Edit**, then **Use my phone**, and scan the code with your own phone. The code works once and runs out after 2 minutes. From the phone you can pause, skip, start or hold the next song, reorder and remove songs, and end the party. The very first song still has to be started on the big screen, because browsers block sound until someone clicks there.
+
+## Put it online with Render
+
+On [Render](https://render.com)'s free plan the party runs without a computer at home.
+
+1. Sign up at Render with your GitHub account, and let it see this repository.
+2. Choose **New**, then **Blueprint**, and pick this repository. `render.yaml` holds the settings.
+3. Paste your YouTube API key when it asks for `YOUTUBE_API_KEY`, or leave it empty to go without search.
+4. When it's live, Render shows an address such as `https://pitch-please-ab12.onrender.com`. Add `/host` for the big screen.
+
+A free server falls asleep after 15 minutes without visitors, and needs about a minute to wake up. An open
+big screen keeps it awake. Parties are lost when it sleeps, restarts or gets a new version, so don't merge
+changes during a party. Anyone who knows the address can start a party there and use up the day's searches.
+
+## The TV app
+
+`android-tv/` is a small app for Google TV and Android TV that shows the big screen and works with the
+remote. Everything else runs on the server, so most changes need no new app.
+
+On the TV, install **Downloader** by AFTVnews from the Play Store, and enter your server's address followed
+by `/tv`. The TV asks once to allow apps from Downloader. Then open **Pitch, Please** and type the address.
+
+To build it, open `android-tv/` in Android Studio, or run `gradle assembleRelease` there, and copy the result
+to `public/pitch-please-tv.apk`. Raise `versionCode` each time. An update only installs over the old app when
+it's signed with the same key: put `pitch-please.keystore` and `signing.properties` in `android-tv/`. They
+are left out of GitHub on purpose, so keep a copy somewhere safe.
 
 ## Develop
 

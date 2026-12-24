@@ -14,7 +14,7 @@ const LOGO_EDGE = 0.0312;
 const LOGO_TOP = 0.3943;
 const COUNTDOWN = 10; // seconds the next singer gets to reach the microphone
 const BEEPS = 5; // it beeps from here down
-const LEAD = 3; // the video starts this many seconds before the countdown ends, and its sound fades in
+const LEAD = 4; // the video starts this many seconds before the countdown ends, and its sound fades in
 let started = false; // someone clicked start in this window, so later songs may start by themselves
 let held = false; // the host asked the countdown to wait
 let count = null; // { id, until } while counting down
@@ -60,8 +60,7 @@ async function load(song) {
   $('video').replaceChildren(slot);
   player = new YT.Player(slot, {
     width: '100%', height: '100%', videoId: song.videoId,
-    // No YouTube buttons over the words: pausing, skipping and the progress bar are under the video.
-    playerVars: { autoplay: 1, playsinline: 1, rel: 0, controls: 0, fs: 0, disablekb: 1, iv_load_policy: 3, origin: location.origin },
+    playerVars: { autoplay: 1, playsinline: 1, rel: 0, origin: location.origin },
     events: {
       onReady: () => {
         playerReady = true;
@@ -480,4 +479,8 @@ async function enter() {
   }
 }
 
+// A free Render server sleeps after 15 minutes without a new request, and the open connections don't count.
+setInterval(() => { if (host?.code) quiet(fetch('/healthz')); }, 5 * 60 * 1000);
+
+if (navigator.userAgent.includes('PitchPleaseTV')) import('./tv.js').then((tv) => tv.start());
 if (host?.code) enter(); else $('start').hidden = false;
