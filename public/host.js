@@ -371,14 +371,18 @@ $('phone').onclick = async () => {
 const lines = (count) => { $('n-title').style.webkitLineClamp = count; };
 let closing = null;
 $('edit').onclick = () => {
-  if (closing) return;
+  if (closing) { // changed their mind: keep editing
+    clearTimeout(closing);
+    closing = null;
+    return $('party').classList.remove('closing');
+  }
   const flip = () => {
     closing = null;
     $('party').classList.remove('closing');
     editing = !editing;
     removed = null;
     render();
-    if (!editing) setTimeout(() => { if (!editing) lines(''); }, 350); // once the video is full size again
+    if (!editing) setTimeout(() => { if (!editing) lines(''); }, 520); // once the video is full size again
   };
   if (!editing) {
     const title = $('n-title');
@@ -410,7 +414,7 @@ $('create').addEventListener('submit', async (event) => {
   $('open').disabled = false;
 });
 
-/** A short opener over the party screen, ending with the name in its corner. A click or a key skips it. */
+/** A short opener over the party screen, ending with the name in its corner. A click or a key hurries it along. */
 function celebrate(name) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   // Its own address, so the logo plays from the beginning.
@@ -418,11 +422,15 @@ function celebrate(name) {
   const intro = el('div', { id: 'intro' }, el('div', { className: 'stage' }), logo, name ? el('p', {}, name) : null);
   const done = () => {
     clearTimeout(timer);
-    removeEventListener('keydown', done);
+    for (const act of [settle, done]) removeEventListener('keydown', act);
     intro.remove();
     $('party').classList.remove('opening');
   };
   const settle = () => {
+    clearTimeout(timer);
+    intro.onclick = done;
+    removeEventListener('keydown', settle);
+    addEventListener('keydown', done);
     const from = logo.getBoundingClientRect();
     const to = $('mark').getBoundingClientRect();
     // Line the letters up: mark.svg is only the letters, while logo.svg has room around them.
@@ -430,11 +438,11 @@ function celebrate(name) {
     const x = to.right - from.left - from.width * (1 - LOGO_EDGE) * scale;
     const y = to.top - from.top - from.height * LOGO_TOP * scale;
     intro.classList.add('leaving');
-    logo.animate({ transform: ['none', `translate(${x}px, ${y}px) scale(${scale})`] }, { duration: 900, easing: 'cubic-bezier(.6, 0, .2, 1)', fill: 'forwards' }).finished.then(done, () => {});
+    logo.animate({ transform: ['none', `translate(${x}px, ${y}px) scale(${scale})`] }, { duration: 900, easing: 'cubic-bezier(.5, 0, .1, 1)', fill: 'forwards' }).finished.then(done, () => {});
   };
   let timer = setTimeout(settle, 3200);
-  intro.onclick = done;
-  addEventListener('keydown', done);
+  intro.onclick = settle; // the first click sends the name home early, the second ends it
+  addEventListener('keydown', settle);
   $('party').classList.add('opening');
   document.body.append(intro);
 }

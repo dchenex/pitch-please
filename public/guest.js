@@ -78,12 +78,10 @@ function render() {
   $('spot').classList.toggle('yours', Boolean(singing || entry));
   $('spot').setAttribute('aria-label', 'See the line');
   const swap = songs.find((song) => song.id === swapping);
-  problem($('find-note'), swap && (swap.blocked
-    ? `"${swap.title}" won't play at this party. Pick another and you'll keep your spot.`
-    : `Pick a song to replace "${swap.title}". You'll keep its spot.`));
+  problem($('find-note'), swap && `"${swap.title}" won't play at this party. Pick another and you'll keep your spot.`);
   $('submit').textContent = swap ? 'Use this song' : 'Get in line';
-  $('l-add').hidden = later.length >= room.maxWaiting;
-  $('l-add').textContent = songs.length || singing ? 'Add another song' : 'Add a song';
+  $('l-add').hidden = !refused && later.length >= room.maxWaiting;
+  $('l-add').textContent = refused ? 'Pick another video' : songs.length || singing ? 'Add another song' : 'Add a song';
   if (entry || singing) watching = false;
 
   if (picking === 'confirm') return show('confirm');
@@ -106,13 +104,12 @@ function render() {
   if (fresh) $('l-list').querySelector('.fresh')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
-/** One song in the line. The guest's own can be changed or taken off. */
+/** One song in the line. The guest's own can be taken off. */
 function waiting(song, tag) {
   const own = song.guestId === me.id && song.id !== room.now?.id;
   const row = el('li', {},
     el('img', { className: 'art', src: coverOf(song), alt: '', onerror: (event) => event.target.classList.add('none') }),
-    el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer),
-      own ? el('div', { className: 'own' }, el('button', { type: 'button', className: 'line', 'aria-label': `Change ${song.title}`, onclick: () => pick(song.id) }, 'Change')) : null),
+    el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer)),
     tag ? el('em', {}, tag) : null,
     own ? leaving(song) : null);
   row.classList.toggle('yours', song.guestId === me.id);
@@ -127,11 +124,10 @@ function leaving(song) {
 }
 const coverOf = (song) => coverFor(code, song);
 
-/** Flashes a button in the party's colors. Done when the flash is. */
-async function flash(button) {
+/** Fills a button with the party's colors. Done as soon as that was seen, so nobody waits for it; `tap` clears it. */
+async function flash(button, ms = 140) {
   button.classList.add('chosen');
-  await wait(440);
-  button.classList.remove('chosen');
+  await wait(ms);
 }
 
 /** Opens the song picker, to add a song or to replace the one with this id. */
@@ -156,6 +152,7 @@ async function tap(button, work, onError = say) {
     onError(error.message);
   } finally {
     button.disabled = false;
+    button.classList.remove('chosen');
   }
 }
 
@@ -172,7 +169,7 @@ function fill(view, ...nodes) {
   $('results').dataset.view = view;
   $('results').replaceChildren(...nodes.flat().filter(Boolean));
   // A new list arrives row by row. Results that only narrow while typing stay still.
-  if (fresh) [...$('results').children].slice(0, 9).forEach((node, i) => { node.style.animationDelay = `${i * 35}ms`; node.classList.add('arrive'); });
+  if (fresh) [...$('results').children].slice(0, 7).forEach((node, i) => { node.style.animationDelay = `${i * 25}ms`; node.classList.add('arrive'); });
 }
 
 /** Search results: the best match large, the rest in a list. */
@@ -370,7 +367,7 @@ $('search').addEventListener('submit', (event) => { event.preventDefault(); sear
 $('q').addEventListener('input', typed);
 $('clear').onclick = () => { $('q').value = ''; typed(); $('q').focus(); };
 for (const id of ['song', 'artist']) $(id).addEventListener('input', naming);
-$('l-add').onclick = () => tap($('l-add'), () => flash($('l-add')).then(() => pick()));
+$('l-add').onclick = () => tap($('l-add'), () => flash($('l-add')).then(() => pick(mine().find((song) => song.blocked)?.id)));
 $('spot').onclick = () => { swapping = null; picking = null; watching = true; render(); };
 $('back').onclick = () => { picking = 'find'; render(); };
 $('swap').onclick = () => { [$('song').value, $('artist').value] = [$('artist').value, $('song').value]; naming(); };
@@ -380,7 +377,7 @@ $('submit').onclick = () => tap($('submit'), async () => {
   adding = true;
   const sent = call('song', { replace: swapping, videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
   // The button flickers in the party's colors before the line shows the song in the same ones.
-  const view = await Promise.all([sent, flash($('submit'))]).then(([answer]) => answer).finally(() => {
+  const view = await Promise.all([sent, flash($('submit'), 300)]).then(([answer]) => answer).finally(() => {
     adding = false;
   });
   fresh = view.queue.find((song) => song.guestId === me.id && !had.has(song.id))?.id ?? swapping;

@@ -47,5 +47,5 @@
 <g id="lit">
 <g clip-path="url(#sung)"><use href="#name" fill="url(#g)" filter="url(#glow)" opacity=".9"/><use id="trail" href="#hops" opacity=".55"/><use href="#name" fill="url(#g)"/></g>
 </g>
-<g id="ball"><g id="x"><g id="y"><circle r="17" fill="#FFB03A" filter="url(#dot)" opacity=".7"/><circle r="17" fill="#FFD27A"/></g></g></g>
+<g id="ball"><g id="x"><g id="y"><circle r="17" fill="#fff" filter="url(#dot)" opacity=".7"/><circle r="17" fill="#fff"/></g></g></g>
 </svg>
