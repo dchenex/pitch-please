@@ -52,7 +52,7 @@ function render() {
   const up = Boolean(entry) && !room.now && room.nextId === entry.id;
   const later = songs.filter((song) => !up || song !== entry);
 
-  if (before.songs?.some((id) => id !== room.now?.id && !dropped.has(id) && !songs.some((song) => song.id === id))) say('The host took a song of yours off the line.');
+  if (before.songs?.some((id) => room.taken.includes(id) && !dropped.has(id))) say('The host took a song of yours off the line.');
   if (swapping && !songs.some((song) => song.id === swapping)) { swapping = null; picking = null; }
   if (up && !before.up) {
     picking = null;

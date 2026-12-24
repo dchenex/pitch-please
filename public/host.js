@@ -316,8 +316,7 @@ $('create').addEventListener('submit', async (event) => {
   try {
     host = await api('rooms', { body: { name: $('party-name').value } });
     store.set('pp-host', host);
-    await open();
-    celebrate($('party-name').value.trim());
+    if (await enter()) celebrate($('party-name').value.trim());
   } catch (error) { say(error.message); }
   $('open').disabled = false;
 });
@@ -372,10 +371,21 @@ async function open() {
   follow(host.code, (view) => { room = view; render(); }, leave);
 }
 
-if (host?.code) {
-  open().catch((error) => {
-    if (error.status === 403 || error.status === 404) store.drop('pp-host');
-    else say(error.message);
-    $('start').hidden = false;
-  });
-} else $('start').hidden = false;
+/** Keeps trying after a dropped connection. Offering a new party here would lose the key to this one. */
+async function enter() {
+  for (;;) {
+    try { await open(); return true; } catch (error) {
+      if (error.status === 403 || error.status === 404) {
+        store.drop('pp-host');
+        host = null;
+        $('start').hidden = false;
+        return false;
+      }
+      $('start').hidden = true;
+      say("Can't reach your party. Trying again…", 5000);
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+  }
+}
+
+if (host?.code) enter(); else $('start').hidden = false;

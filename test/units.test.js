@@ -41,27 +41,38 @@ test('changing a song keeps the place', () => {
   assert.equal(view().queue[1].singer, 'Ben and Dee');
 });
 
-test('a guest can have three songs waiting besides the one that is up or on stage', () => {
+test('a guest can have two songs waiting besides the one that is up or on stage', () => {
   const { rooms, code, guests, host, view } = party(['Ana', 'Ben']);
   const [ana, ben] = guests.map((guest) => guest.token);
   const first = view().nextId;
-  for (const n of [5, 6, 7]) rooms.submit(code, ana, song(n)); // up: these go to the back
-  assert.deepEqual(titles(view()), ['Song 0', 'Song 1', 'Song 5', 'Song 6', 'Song 7']);
-  assert.throws(() => rooms.submit(code, ana, song(8)), /already have 3/);
+  for (const n of [5, 6]) rooms.submit(code, ana, song(n)); // up: these go to the back
+  assert.deepEqual(titles(view()), ['Song 0', 'Song 1', 'Song 5', 'Song 6']);
+  assert.throws(() => rooms.submit(code, ana, song(8)), /already have 2/);
   host('start', { id: first });
-  assert.throws(() => rooms.submit(code, ana, song(8)), /already have 3/);
+  assert.throws(() => rooms.submit(code, ana, song(8)), /already have 2/);
   assert.throws(() => rooms.submit(code, ana, song(8), '', first), /no longer in line/);
   rooms.submit(code, ana, song(8), '', view().queue[2].id);
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 5', 'Song 8', 'Song 7']);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 5', 'Song 8']);
   rooms.leave(code, ben, view().queue[1].id); // someone else's song stays
-  assert.equal(view().queue.length, 4);
+  assert.equal(view().queue.length, 3);
   rooms.leave(code, ana, view().queue[2].id);
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 5', 'Song 7']);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 5']);
   rooms.submit(code, ben, song(9)); // waiting behind someone on stage counts too
-  rooms.submit(code, ben, song(10));
-  assert.throws(() => rooms.submit(code, ben, song(11)), /already have 3/);
+  assert.throws(() => rooms.submit(code, ben, song(10)), /already have 2/);
   rooms.leave(code, ana);
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 9', 'Song 10']);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 9']);
+});
+
+test('phones can tell a removed song from one that was sung', () => {
+  const { host, view } = party();
+  const [a, b] = view().queue;
+  host('start', { id: a.id });
+  host('finish', { id: a.id });
+  assert.deepEqual(view().taken, []);
+  host('remove', { id: b.id });
+  assert.deepEqual(view().taken, [b.id]);
+  host('undo', { id: b.id });
+  assert.deepEqual(view().taken, []);
 });
 
 test('letting one person go first skips your own other songs', () => {
@@ -263,6 +274,22 @@ test('pasted links work without a key and say why a video is refused', async () 
   assert.equal((await youtube.lookup('https://youtu.be/aaaaaaaaaa4')).artist, 'Dolly Parton');
   await assert.rejects(youtube.lookup('https://youtu.be/aaaaaaaaaa5'), /can't play outside YouTube/);
   await assert.rejects(youtube.lookup('https://example.com'), /doesn't look like/);
+});
+
+test('with a key, pasted links that are too long or blocked are refused', async () => {
+  const youtube = new YouTube({ key: 'k', fetch: fakeYouTube().fetch });
+  assert.equal((await youtube.lookup('https://youtu.be/aaaaaaaaaa4')).seconds, 245);
+  await assert.rejects(youtube.lookup('https://youtu.be/aaaaaaaaaa6'), /longer than 12 minutes/);
+  await assert.rejects(youtube.lookup('https://youtu.be/aaaaaaaaaa5'), /can't play outside YouTube/);
+});
+
+test('playlist matches survive when YouTube searches run out', async () => {
+  const fake = fakeYouTube();
+  const fetch = (url, ...rest) => (String(url).includes('/search?') ? new Response(JSON.stringify({ error: { errors: [{ reason: 'quotaExceeded' }] } }), { status: 403 }) : fake.fetch(url, ...rest));
+  const library = new Library({ youtube: new YouTube({ key: 'k', fetch }), channels: ['good'] });
+  const { songs, more } = await library.search('jolene', {});
+  assert.deepEqual([songs.map((item) => item.title), more], [['Jolene'], true]);
+  await assert.rejects(library.search('brightside', {}), /used up/);
 });
 
 test('playlists leave out channels and videos that cannot be embedded', async () => {
