@@ -128,6 +128,7 @@ function render() {
   $('play-next').hidden = !song;
   $('play-next').textContent = now ? 'Play it from the top' : 'Start the song';
 
+  $('party').classList.toggle('editing', editing);
   $('edit').textContent = editing ? 'Done' : 'Edit';
   $('edit').setAttribute('aria-pressed', editing);
   $('manage').hidden = !editing;

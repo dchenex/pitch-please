@@ -97,7 +97,11 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
 #start { min-height: 100%; display: grid; place-content: center; justify-items: start; gap: 18px; padding: 32px; width: min(560px, 100%); margin: auto; }
 #start h1 { font-size: clamp(56px, 10vw, 104px);  }
 #start form { display: grid; gap: 16px; width: 100%; }
-#party { min-height: 100%; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 14vw, 280px); gap: 24px; }
+#party { min-height: 100%; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 14vw, 280px); gap: 24px; transition: grid-template-columns .25s; }
+/* While editing, the video gives some room to the line and its buttons. */
+#party.editing { grid-template-columns: minmax(0, 1fr) clamp(360px, 27vw, 500px); }
+#party.editing .songs li { flex-wrap: nowrap; }
+#party.editing .songs li > div:first-child { flex: 1 1 0; }
 #left { width: min(100%, (100dvh - 162px) * 16 / 9); min-width: min(100%, 420px); margin-inline: auto; display: flex; flex-direction: column; gap: 14px; }
 #screen { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
 #video { position: absolute; inset: 0; }
@@ -142,7 +146,8 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
 #scan span { display: block; font-size: 20px; font-weight: 600; line-height: 1.2; }
 #scan b { display: block; font-size: 28px; font-weight: 600; letter-spacing: .08em; line-height: 1.15; }
 #scan small { display: block; font-size: 14px; }
-#manage { display: grid; gap: 8px; }
+#manage { display: flex; gap: 8px; }
+#manage button { flex: 1; }
 .danger { background: #C62828; color: #fff; }
 #side h2 { font-size: 18px; font-weight: 500; }
 #side .top button { min-height: 44px; padding: 0 14px; margin-right: -14px; background: none; font-weight: 500; }
@@ -158,7 +163,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
 #undo button { flex: none; min-height: 44px; }
 .host .toast { left: 32px; right: auto; }
 @media (max-width: 900px) {
-  #party { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; }
+  #party, #party.editing { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; }
   .host .songs { flex: none; overflow: visible; }
   /* Between songs the panel may grow, so the start button is never cut off. */
   #screen:has(#panel:not([hidden]), #fix:not([hidden])) { aspect-ratio: auto; }
