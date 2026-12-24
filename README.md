@@ -39,16 +39,16 @@ first, which don't count toward that limit, and remembers every search for a day
 
 - To finish, click **Edit**, then **End the party**, then **Are you sure?** That ends it on every phone too.
 - The host clicks **Start now** once, because browsers block sound until someone clicks. Every song
-  then starts after a 10-second countdown, without another click. Its video begins under the last 4
+  then starts after a 8-second countdown, without another click. Its video begins under the last 4
   seconds, with the sound fading in, so a quiet opening is over sooner. **Wait** stops the countdown
   and **Start now** starts it again. Refreshing the host screen means one more click.
 - Each guest can have two songs waiting in the queue. More go on the guest's own list, and join the queue by
   themselves, in the order they were added, when a spot opens.
-- YouTube doesn't let every video play on other sites. The app leaves out the ones
-  YouTube marks, skips any that still fail, and keeps the singer's place while they pick another.
+- YouTube doesn't let every video play on other sites. The app only offers
+  songs that YouTube says can play outside its own site, in the country the host's browser is set to.
 - Phones keep a list of the last 50 songs under **Already sung**, including ones the host skipped.
-- Before adding a song, guests can play its video on their phone to check that it works. If YouTube
-  still refuses it on the big screen, the singer keeps their place and is asked to pick another.
+- When a guest picks a song, their phone loads the real video first. If YouTube refuses it, the song can't be added
+  and nobody at that party is offered it again. If one is still refused on the big screen, it is skipped.
 - Ads may play. The app doesn't cover or change YouTube's player.
 - Parties are saved in `data/`, so a restart doesn't lose the line. They are removed
   after two days without activity.

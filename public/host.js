@@ -1,4 +1,4 @@
-import { $, api, appear, confirmed, el, follow, glide, ICONS, iconButton, coverFor, latestOf, loadYouTube, pause, pop, store } from './common.js';
+import { $, api, appear, confirmed, el, follow, glide, ICONS, iconButton, coverFor, latestOf, loadYouTube, pause, pop, store, dock } from './common.js';
 import { pictureShades } from './color.js';
 
 let host = store.get('pp-host');
@@ -35,6 +35,7 @@ async function insist(action, id) {
 }
 
 function say(message, ms = 7000) {
+  dock($('party').hidden ? null : $('scan'));
   $('toast').textContent = message;
   $('toast').hidden = false;
   clearTimeout(say.timer);
@@ -143,6 +144,7 @@ function render() {
   const { now, queue, notice } = room;
   const settle = glide($('queue'));
   text('room-name', room.name);
+  $('room-name').classList.toggle('long', room.name.length > 26);
   const next = queue.find((song) => song.id === room.nextId);
   if (lead && (held || !started || now || next?.id !== lead)) lead = null;
   if (playingId && playingId !== pending && playingId !== lead && now?.id !== playingId) stop();
@@ -171,7 +173,7 @@ function render() {
     $('toggle').setAttribute('aria-label', room.playing ? 'Pause' : 'Play');
     $('toggle-icon').setAttribute('d', room.playing ? 'M6 4H10V20H6ZM14 4H18V20H14Z' : 'M6 3L21 12L6 21Z');
   }
-  text('p-note', notice && `${notice.title} wouldn't play here. ${notice.singer}, pick another on your phone.`);
+  text('p-note', notice && `Skipped a song that couldn't be played: ${notice.title}`);
   text('p-lead', now ? 'Paused song' : next ? 'Next song' : '');
   text('p-title', song ? song.title : 'The stage is open');
   $('p-title').classList.toggle('long', (song?.title.length ?? 0) > 24);
@@ -190,8 +192,8 @@ function render() {
   const rows = queue.map((item, i) => row(item.id,
     sleeve(item),
     el('div', { className: 'words', title: [item.title, item.artist, item.singer].filter(Boolean).join(', ') }, el('b', {}, item.title),
-      editing || item.blocked || !item.artist // who sings matters while arranging, or when it is all there is to say
-        ? el('small', {}, item.blocked ? `${item.singer}, picking another video` : [item.singer, item.artist].filter(Boolean).join(' · '))
+      editing || !item.artist // who sings matters while arranging, or when it is all there is to say
+        ? el('small', {}, [item.singer, item.artist].filter(Boolean).join(' · '))
         : el('span', {}, item.artist)),
     editing ? el('div', { className: 'moves' },
       move(ICONS.up, `Move ${item.title} up`, i === 0, () => send('move', { id: item.id, index: i - 1 })),
@@ -454,6 +456,7 @@ async function open() {
   $('qr').src = `/api/rooms/${host.code}/qr.svg`;
   $('start').hidden = true;
   $('party').hidden = false;
+  dock($('scan')); // a message from before the party may still be up
   if (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1') {
     say(`Songs may not play on this address. On the party computer, open http://localhost:${location.port || 80}/host instead.`, 20000);
   }

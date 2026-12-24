@@ -44,7 +44,7 @@ function render() {
     about = song?.id ?? null;
     resetSkip();
   }
-  $('where').textContent = [room.name, `Room ${room.code}`].filter(Boolean).join(' · ');
+  $('where').textContent = [room.name, `Room\u00a0${room.code}`].filter(Boolean).join('\n');
   $('sing').href = `/${room.code}`;
   text('lead', now ? (room.playing ? 'Singing now' : 'Paused') : song ? 'Next song' : '');
   text('title', song ? song.title : 'The stage is open');
@@ -65,7 +65,7 @@ function render() {
   const move = (path, name, disabled, work) => iconButton(path, name, disabled, () => quiet(work()));
   const rows = queue.map((item, i) => el('li', {},
     el('img', { className: 'art', src: coverOf(item), alt: '', onerror: noArt }),
-    el('div', { className: 'words' }, el('b', {}, item.title), el('small', {}, item.blocked ? `${item.singer}, picking another video` : item.singer)),
+    el('div', { className: 'words' }, el('b', {}, item.title), el('small', {}, item.singer)),
     el('div', { className: 'moves' },
       move(ICONS.up, `Move ${item.title} up`, i === 0, () => send('move', { id: item.id, index: i - 1 })),
       move(ICONS.down, `Move ${item.title} down`, i === queue.length - 1, () => send('move', { id: item.id, index: i + 1 })),
@@ -118,3 +118,5 @@ async function open() {
   follow(host.code, (view) => { room = latestOf(room, view); render(); }, over);
 }
 open();
+// Scanning another code may only change the end of the address, which doesn't load the page again.
+addEventListener('hashchange', () => { if (location.hash.includes('.')) location.reload(); });
