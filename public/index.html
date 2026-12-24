@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/app.css">
 </head>
 <body class="guest">
+<a id="to-host" class="to-host" href="/remote" hidden>Host controls</a>
 <main>
 <section id="welcome">
   <div class="pad" style="padding-top:18dvh"><h1 class="brand"><img src="/logo.svg" alt="Pitch, Please" width="1281" height="350"></h1></div>
@@ -46,7 +47,7 @@
   <img id="shot" alt="">
   <button id="back" aria-label="Back to songs"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3L5.5 10L12.5 17"/></svg></button>
   <div class="pad grow">
-    <div><p id="c-title" class="big"></p><p id="c-artist" class="mid"></p></div>
+    <div class="playing"><img id="c-art" class="art" alt="" hidden><div><p id="c-title" class="big"></p><p id="c-artist" class="mid"></p></div></div>
     <details id="fix"><summary>Fix the song or artist</summary>
       <div><label>Song<input id="song" maxlength="120" autocomplete="off"></label>
       <label>Artist<input id="artist" maxlength="80" autocomplete="off"></label>

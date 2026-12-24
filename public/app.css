@@ -75,8 +75,18 @@ label { font-weight: 500; display: grid; gap: 6px; }
 #confirm { position: relative; }
 #shot { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--quiet); }
 #back { position: absolute; left: 14px; top: calc(14px + env(safe-area-inset-top)); width: 46px; min-height: 46px; padding: 0; border-radius: 50%; background: rgb(0 0 0 / .65); }
-summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
-#fix > div { display: grid; gap: 12px; padding: 6px 0 10px; }
+summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-position: outside; }
+#confirm summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0; border-block: 1px solid var(--hair); }
+#confirm summary::-webkit-details-marker { display: none; }
+#confirm summary::after { content: ''; width: 8px; height: 8px; margin: -4px 4px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#confirm [open] summary::after { transform: rotate(225deg); margin-top: 4px; }
+#confirm .pad { gap: 20px; }
+#confirm .playing { display: flex; align-items: center; gap: 16px; }
+#confirm .playing > div { min-width: 0; }
+#confirm .big { font-size: 28px; }
+#confirm .mid { font-size: 19px; margin-top: 2px; }
+#c-art { width: 88px; border-radius: 10px; }
+#confirm #fix > div { display: grid; gap: 14px; padding: 16px 0 4px; }
 /* Keeps the button in reach when the form is taller than the phone. */
 #submit { position: sticky; bottom: calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 0 0 10px var(--paper); flex: none; }
 .place h1 { font-size: 44px; }
@@ -129,8 +139,8 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
 #video { position: absolute; inset: 0; }
 #video iframe { display: block; width: 100%; height: 100%; border: 0; }
 #panel { position: absolute; inset: 0; padding: 5%; background: var(--panel); transition: background-color .8s; display: flex; flex-direction: column; justify-content: safe center; align-items: flex-start; gap: 12px; overflow: auto; }
-#fix { position: absolute; inset: 0; padding: 4%; background: var(--panel); overflow: auto; }
-#fix > div { min-height: 100%; display: flex; flex-direction: column; gap: 14px; }
+#screen #fix { position: absolute; inset: 0; padding: 4%; background: var(--panel); overflow: auto; }
+#screen #fix > div { min-height: 100%; display: flex; flex-direction: column; gap: 14px; }
 #fix-ask { justify-content: center; align-items: flex-start; }
 #fix-find { align-items: stretch; }
 #fix-find h2 { font-size: 26px; font-weight: 600; }
@@ -192,12 +202,47 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
 #undo { background: rgb(0 0 0 / .3); border-radius: 12px; padding: 6px 6px 6px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 #undo button { flex: none; min-height: 44px; }
 .host .toast { left: 32px; right: auto; }
+#side .tools { display: flex; }
+#pair { margin-top: auto; text-align: right; display: flex; align-items: center; gap: 14px; }
+#pair > div:first-child { flex: 1; }
+#pair span { display: block; font: 400 20px/1.2 Righteous, Figtree, system-ui, sans-serif; margin-bottom: 4px; }
+#pair small { display: block; font-size: 13px; line-height: 1.35; }
+#pair-qr { flex: none; width: 122px; }
+#pair-qr svg { display: block; border-radius: 8px; }
+
+/* The host's phone */
+.remote #card { display: grid; gap: 14px; padding: 18px; border-radius: 18px; background: var(--quiet); }
+.remote #card .line { background: rgb(255 255 255 / .1); }
+.remote .playing { display: flex; align-items: center; gap: 16px; }
+.remote .playing > div { min-width: 0; }
+.remote #art { width: 84px; border-radius: 10px; }
+.remote .big { font-size: 26px; line-height: 1.15; }
+.remote .mid { font-size: 18px; }
+.remote h2 { font-size: 22px; }
+.remote .where, .remote #lead, .remote #hint { color: var(--soft); font-size: 15px; }
+.remote #finish { min-height: 54px; border-radius: 14px; }
+.remote #bad-more { display: grid; gap: 10px; }
+.remote #sing { min-height: 44px; padding: 0 16px; }
+.remote .songs { padding: 0; }
+.remote .songs li { gap: 12px; padding: 9px 0; }
+.remote .songs .words { min-width: 0; }
+.remote .songs b, .remote .songs small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.remote #undo { background: var(--quiet); }
+
+/* Phones are black and white, with a thread of the logo's colors. */
+.guest { --logo: linear-gradient(95deg, #FF4F9A, #FFB03A); caret-color: #FF8A5C; }
+.guest::before { content: ''; position: fixed; inset: 0 0 auto; height: 3px; z-index: 4; background: var(--logo); }
+.guest :focus-visible { outline-color: #FF8A5C; }
+.guest #spot { background: var(--logo); color: #111; }
+.guest .bar .row > * { flex: auto; padding-inline: 12px; }
+.to-host { display: block; max-width: 520px; margin: auto; padding: 14px 20px 0; color: inherit; font-weight: 600; text-align: right; }
+
 @media (max-width: 900px) {
   #party, #party.editing { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; }
   .host .songs { flex: none; overflow: visible; }
   /* Between songs the panel may grow, so the start button is never cut off. */
   #screen:has(#panel:not([hidden]), #fix:not([hidden])) { aspect-ratio: auto; }
-  #panel, #fix { position: relative; min-height: 56vw; padding: 24px; }
+  #panel, #screen #fix { position: relative; min-height: 56vw; padding: 24px; }
 }
 /* Short windows: keep five songs in view. */
 @media (min-width: 901px) and (max-height: 680px) {

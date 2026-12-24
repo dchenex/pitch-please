@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Host controls</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Righteous&display=swap">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="guest remote">
+<main>
+<section id="off" hidden>
+  <div class="pad grow" style="padding-top:18dvh"><h1>Host controls</h1><p id="off-text" style="font-size:18px"></p></div>
+</section>
+<section id="on" hidden>
+  <div class="pad grow">
+    <div class="top"><div><h2>Host controls</h2><p id="where" class="where"></p></div><a class="button line" id="sing">Add a song</a></div>
+    <div id="card">
+      <p id="lead"></p>
+      <div class="playing"><img id="art" class="art" alt=""><div><p id="title" class="big"></p><p id="artist" class="mid"></p><p id="singer"></p></div></div>
+      <p id="hint" hidden></p>
+      <div class="row" id="live"><button class="main" id="toggle"></button><button id="finish">Skip song</button></div>
+      <button class="line" id="bad">Video won't play</button>
+      <div id="bad-more" hidden><button class="line" id="find">Find a replacement</button><button class="line" id="singer-picks"></button></div>
+      <div class="row" id="between"><button class="main" id="go">Start now</button><button class="line" id="hold"></button></div>
+    </div>
+    <h2 id="next-title">Up next</h2>
+    <ol class="songs" id="queue"></ol>
+    <div id="undo" role="status" hidden><span id="undo-text"></span><button id="undo-button">Undo</button></div>
+    <button class="danger push" id="end">End the party</button>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="/remote.js"></script>
+</body>
+</html>

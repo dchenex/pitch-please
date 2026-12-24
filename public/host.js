@@ -1,4 +1,4 @@
-import { $, api, el, follow, store } from './common.js';
+import { $, api, confirmed, el, follow, ICONS, iconButton, latestOf, store } from './common.js';
 import { videoShades } from './color.js';
 
 let host = store.get('pp-host');
@@ -25,7 +25,7 @@ let asked = null; // the song the skip button is about
 let starting = Promise.resolve(); // settles once the server knows which song is on
 
 const send = (action, extra = {}) => api(`rooms/${host.code}/host`, { token: host.hostToken, body: { action, ...extra } })
-  .then((view) => { room = view; render(); }, (error) => { say(error.message); throw error; });
+  .then((view) => { room = latestOf(room, view); render(); }, (error) => { say(error.message); throw error; });
 const quiet = (promise) => promise.catch(() => {});
 
 function say(message, ms = 7000) {
@@ -100,6 +100,8 @@ async function paint(song) {
   set('--panel', colors?.panel);
 }
 
+const move = (path, name, disabled, work) => iconButton(path, name, disabled, () => quiet(work()));
+
 function text(id, value) {
   $(id).textContent = value ?? '';
   $(id).hidden = !value;
@@ -145,6 +147,8 @@ function render() {
   $('edit').textContent = editing ? 'Done' : 'Edit';
   $('edit').setAttribute('aria-pressed', editing);
   $('manage').hidden = !editing;
+  $('phone').hidden = !editing;
+  if (!editing) unpair();
   $('blocked').hidden = !live || Boolean(fixing);
   const focus = document.activeElement?.dataset?.key;
   $('queue').replaceChildren(...queue.map((item, i) => el('li', {},
@@ -153,27 +157,20 @@ function render() {
       item.artist && !editing ? el('span', {}, item.artist) : null,
       el('small', {}, item.blocked ? `${item.singer}, picking another video` : editing && item.artist ? `${item.singer} · ${item.artist}` : item.singer)),
     editing ? el('div', { className: 'moves' },
-      move('up', 'M9 16V3M3 9L9 3L15 9', `Move ${item.title} up`, i === 0, () => send('move', { id: item.id, index: i - 1 })),
-      move('down', 'M9 2V15M3 9L9 15L15 9', `Move ${item.title} down`, i === queue.length - 1, () => send('move', { id: item.id, index: i + 1 })),
-      move('remove', 'M3 3L15 15M15 3L3 15', `Remove ${item.title}`, false, async () => { await send('remove', { id: item.id }); removed = item; render(); })
+      move(ICONS.up, `Move ${item.title} up`, i === 0, () => send('move', { id: item.id, index: i - 1 })),
+      move(ICONS.down, `Move ${item.title} down`, i === queue.length - 1, () => send('move', { id: item.id, index: i + 1 })),
+      move(ICONS.remove, `Remove ${item.title}`, false, async () => { await send('remove', { id: item.id }); removed = item; render(); })
     ) : null
   )));
   if (!queue.length) $('queue').append(el('li', {}, el('div', { style: 'font-size:20px' }, 'Scan to add the first song.')));
   if (focus) document.querySelector(`[data-key="${CSS.escape(focus)}"]:not(:disabled)`)?.focus();
   $('undo').hidden = !removed;
   if (removed) $('undo-text').textContent = `Removed ${removed.title}`;
-
-  function move(kind, path, name, disabled, work) {
-    const button = el('button', { 'aria-label': name, disabled, onclick: () => quiet(work()) });
-    button.dataset.key = name;
-    button.innerHTML = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="${path}"/></svg>`;
-    return button;
-  }
 }
 
 function start(song) {
   removed = null;
-  held = false;
+  if (held) { held = false; report(); }
   count = null;
   pending = song.id;
   const sent = room.now ? send('play', { id: song.id }) : send('start', { id: song.id });
@@ -187,9 +184,11 @@ $('play-next').onclick = () => {
   if (!song) return;
   started = true;
   start(song);
+  report();
 };
 $('n-art').onerror = () => $('n-art').classList.add('none');
-$('hold').onclick = () => { held = !held; count = null; render(); };
+const hold = (on) => { held = on; count = null; render(); report(); };
+$('hold').onclick = () => hold(!held);
 
 /** The address changes with the song, so a new pick never shows the old cover. */
 const coverOf = (song) => `/api/cover/${host.code}/${song.id}?v=${song.videoId}`;
@@ -211,6 +210,56 @@ setInterval(() => {
   else countdown(next);
 }, 200);
 $('toggle').onclick = () => { if (playerReady) room.playing ? player.pauseVideo() : player.playVideo(); };
+
+/* The host's phone. It asks through the server, and this window, which has the player, does it. */
+
+let cueSeen;
+let heard = false; // the first news may carry an old request, which must not be repeated after a refresh
+function report() {
+  if (room?.screen?.started !== started || room?.screen?.held !== held) quiet(send('screen', { started, held }));
+}
+function hear(view) {
+  const first = !heard;
+  heard = true;
+  if (room && view.rev < room.rev) return;
+  const cue = view.cue;
+  room = latestOf(room, view);
+  render();
+  if (first) report();
+  if (!first && cue?.id === cueSeen) return;
+  cueSeen = cue?.id;
+  if (first || !cue) return;
+  if (cue.type === 'paired') { unpair(); return say('Your phone is connected.'); }
+  if (cue.type === 'hold' || cue.type === 'resume') return hold(cue.type === 'hold');
+  const live = room.now && room.now.id === playingId;
+  if (cue.type === 'go') {
+    const song = room.now ?? room.queue.find((item) => item.id === room.nextId);
+    if (started && !live && song?.id === cue.song) start(song);
+    return;
+  }
+  if (!live || room.now.id !== cue.song || !playerReady) return;
+  if (cue.type === 'pause') player.pauseVideo();
+  if (cue.type === 'play') { fixing = null; render(); player.playVideo(); }
+  if (cue.type === 'find') { $('blocked').click(); $('f-find').click(); }
+}
+
+let pairTimer = null;
+function unpair() {
+  clearTimeout(pairTimer);
+  $('pair').hidden = true;
+  $('scan').hidden = false;
+}
+$('phone').onclick = async () => {
+  if (!$('pair').hidden) return unpair();
+  try {
+    const { svg, seconds } = await api(`rooms/${host.code}/pair`, { token: host.hostToken, body: {} });
+    $('pair-qr').innerHTML = svg;
+    $('scan').hidden = true;
+    $('pair').hidden = false;
+    clearTimeout(pairTimer);
+    pairTimer = setTimeout(unpair, seconds * 1000);
+  } catch (error) { say(error.message); }
+};
 
 /* When a video won't play: another version, or on to the next singer */
 
@@ -283,24 +332,6 @@ async function replace({ videoId, title, artist }) {
 
 $('edit').onclick = () => { editing = !editing; removed = null; render(); };
 $('undo-button').onclick = () => { const { id } = removed; removed = null; quiet(send('undo', { id })); render(); };
-/** The first press asks, and a second one within four seconds does it. */
-function confirmed(button, work) {
-  const words = button.textContent;
-  let timer = null;
-  const reset = () => {
-    clearTimeout(timer);
-    timer = null;
-    button.textContent = words;
-    button.classList.remove('asking');
-  };
-  button.onclick = () => {
-    if (timer) { reset(); return work(); }
-    button.textContent = 'Are you sure?';
-    button.classList.add('asking');
-    timer = setTimeout(reset, 4000);
-  };
-  return reset;
-}
 const resetSkip = confirmed($('finish'), () => room.now && quiet(send('finish', { id: room.now.id })));
 confirmed($('end'), () => api(`rooms/${host.code}/end`, { token: host.hostToken, body: {} }).then(leave, (error) => {
   if (error.status === 404) leave(); else say(error.message);
@@ -368,13 +399,14 @@ async function open() {
   if (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1') {
     say(`Songs may not play on this address. On the party computer, open http://localhost:${location.port || 80}/host instead.`, 20000);
   }
-  follow(host.code, (view) => { room = view; render(); }, leave);
+  follow(host.code, hear, leave);
 }
 
 /** Keeps trying after a dropped connection. Offering a new party here would lose the key to this one. */
 async function enter() {
+  let waited = false;
   for (;;) {
-    try { await open(); return true; } catch (error) {
+    try { await open(); if (waited) $('toast').hidden = true; return true; } catch (error) {
       if (error.status === 403 || error.status === 404) {
         store.drop('pp-host');
         host = null;
@@ -382,6 +414,7 @@ async function enter() {
         return false;
       }
       $('start').hidden = true;
+      waited = true;
       say("Can't reach your party. Trying again…", 5000);
       await new Promise((resolve) => setTimeout(resolve, 3000));
     }

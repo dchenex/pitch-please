@@ -1,4 +1,4 @@
-import { $, api, el, follow, store } from './common.js';
+import { $, api, el, follow, latestOf, store } from './common.js';
 
 const code = location.pathname.slice(1).toUpperCase();
 const key = `pp-guest-${code}`;
@@ -10,6 +10,7 @@ const IDEAS = [
 ];
 let me = code ? store.get(key) : null;
 let room = null;
+$('to-host').hidden = !code || store.get('pp-remote')?.code !== code;
 let picking = null; // 'find' or 'confirm' while the guest is choosing
 let swapping = null; // id of the waiting song being replaced; otherwise a pick is one more song
 const dropped = new Set(); // songs this guest took off the line
@@ -129,7 +130,7 @@ async function tap(button, work, onError = say) {
   button.disabled = true;
   try {
     const view = await work();
-    if (view?.queue) { room = view; render(); }
+    if (view?.queue) { room = latestOf(room, view); render(); }
   } catch (error) {
     if (error.status === 401) { me = null; store.drop(key); render(); }
     onError(error.message);
@@ -201,6 +202,7 @@ function choose(song) {
   $('song').value = song.title;
   $('artist').value = song.artist;
   $('fix').open = false;
+  naming.quick = true;
   naming();
   problem($('confirm-bad'));
   render();
@@ -208,7 +210,21 @@ function choose(song) {
 function naming() {
   $('c-title').textContent = $('song').value;
   $('c-artist').textContent = $('artist').value;
+  clearTimeout(naming.timer);
+  naming.timer = setTimeout(showCover, naming.quick ? 0 : 500);
+  naming.quick = false;
 }
+
+/** The album cover for the title and artist as they stand. No sure match, no picture. */
+function showCover() {
+  const song = { title: $('song').value.trim(), artist: $('artist').value.trim() };
+  const src = `/api/cover/${code}?${new URLSearchParams(song)}`;
+  if ($('c-art').getAttribute('src') === src) return;
+  $('c-art').hidden = true;
+  if (song.title && song.artist) $('c-art').src = src; else $('c-art').removeAttribute('src');
+}
+$('c-art').onload = () => { $('c-art').hidden = false; };
+$('c-art').onerror = () => { $('c-art').hidden = true; };
 
 const isLink = (words) => /youtu\.?be/i.test(words) && /[/.]/.test(words);
 
@@ -310,6 +326,6 @@ async function begin() {
   }
   if (me) { ideas(); loadShelves(); }
   render();
-  follow(code, (view) => { room = view; render(); }, () => { store.drop(key); location.replace('/?over'); });
+  follow(code, (view) => { room = latestOf(room, view); render(); }, () => { store.drop(key); location.replace('/?over'); });
 }
 begin();

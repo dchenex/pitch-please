@@ -152,6 +152,34 @@ test('only the host can end the party, and every screen hears about it', () => {
   assert.equal(rooms.view(other).name, 'Other');
 });
 
+test("the host's phone connects with a key that works once and runs out", () => {
+  let now = 0;
+  const rooms = new Rooms({ now: () => now });
+  const { code, hostToken } = rooms.create('Test');
+  const guest = rooms.join(code, 'Ana');
+  assert.throws(() => rooms.pair(code, guest.token), /Only the host/);
+  assert.throws(() => rooms.claim(code, undefined), /already used or ran out/);
+  const { key } = rooms.pair(code, hostToken);
+  assert.ok(!JSON.stringify(rooms.view(code)).includes(key));
+  assert.throws(() => rooms.claim(code, 'guess'), /already used/);
+  assert.equal(rooms.claim(code, key).hostToken, hostToken);
+  assert.throws(() => rooms.claim(code, key), /already used/);
+  const late = rooms.pair(code, hostToken).key;
+  now += 121000;
+  assert.throws(() => rooms.claim(code, late), /ran out/);
+});
+
+test('a phone can only start songs once the big screen has been clicked', () => {
+  const { rooms, code, guests, host, view } = party();
+  const { nextId } = view();
+  assert.throws(() => host('cue', { type: 'go', id: nextId }), /big screen once/);
+  host('screen', { started: true, held: false });
+  host('cue', { type: 'go', id: nextId });
+  assert.deepEqual([view().cue.type, view().cue.song], ['go', nextId]);
+  assert.throws(() => host('cue', { type: 'explode' }), /Unknown/);
+  assert.throws(() => rooms.host(code, guests[0].token, { action: 'cue', type: 'pause' }), /Only the host/);
+});
+
 test('what guests see never includes a token', () => {
   const { rooms, code, guests, view } = party();
   const seen = JSON.stringify(view());

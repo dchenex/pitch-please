@@ -56,3 +56,34 @@ export function el(tag, props = {}, ...children) {
   node.append(...children.flat().filter((child) => child !== null && child !== undefined));
   return node;
 }
+
+/** The first press asks, and a second one within four seconds does it. */
+export function confirmed(button, work) {
+  const words = button.textContent;
+  let timer = null;
+  const reset = () => {
+    clearTimeout(timer);
+    timer = null;
+    button.textContent = words;
+    button.classList.remove('asking');
+  };
+  button.onclick = () => {
+    if (timer) { reset(); return work(); }
+    button.textContent = 'Are you sure?';
+    button.classList.add('asking');
+    timer = setTimeout(reset, 4000);
+  };
+  return reset;
+}
+
+/** A square button with a drawn icon. */
+export function iconButton(path, name, disabled, onclick) {
+  const button = el('button', { type: 'button', 'aria-label': name, disabled, onclick });
+  button.dataset.key = name;
+  button.innerHTML = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="${path}"/></svg>`;
+  return button;
+}
+export const ICONS = { up: 'M9 16V3M3 9L9 3L15 9', down: 'M9 2V15M3 9L9 15L15 9', remove: 'M3 3L15 15M15 3L3 15' };
+
+/** Answers and live news can arrive out of order. This keeps the newer one. */
+export const latestOf = (room, view) => (room && view.rev < room.rev ? room : view);

@@ -46,6 +46,10 @@ first, which don't count toward that limit, and remembers every search for a day
 - Parties are saved in `data/`, so a restart doesn't lose the line. They are removed
   after two days without activity.
 
+## Host controls on a phone
+
+On the big screen, press **Edit**, then **Use my phone**, and scan the code with your own phone. The code works once and runs out after 2 minutes. From the phone you can pause, skip, start or hold the next song, reorder and remove songs, find a replacement video, and end the party. The very first song still has to be started on the big screen, because browsers block sound until someone clicks there.
+
 ## Develop
 
 `npm test` runs the tests. They need no key and no internet. There is no build step:
