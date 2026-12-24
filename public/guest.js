@@ -16,6 +16,7 @@ let before = {};
 let shown = null;
 let latest = 0;
 let shelves = null; // playlists from the karaoke channels, once they arrive
+let featured = []; // songs from the first one
 
 const mine = () => room?.queue.find((entry) => entry.guestId === me?.id);
 const call = (action, body = {}) => api(`rooms/${code}/${action}`, { token: me.token, body });
@@ -56,6 +57,8 @@ function render() {
   before = { singing, up, entry: Boolean(entry), blocked: Boolean(entry?.blocked) };
 
   $('spot').hidden = !entry || entry.blocked;
+  if (entry) $('spot-place').textContent = up || room.queue.indexOf(entry) === 0 ? 'Next' : ordinal(room.queue.indexOf(entry) + 1);
+  $('spot').setAttribute('aria-label', 'See your place in line');
   problem($('find-note'), entry?.blocked && `"${entry.title}" won't play at this party. Pick another and you'll keep your spot.`);
   $('submit').textContent = entry ? 'Use this song' : 'Get in line';
 
@@ -80,10 +83,10 @@ function render() {
   $('l-singer').textContent = `${entry.singer}, you're`;
   $('l-place').textContent = place === 1 ? 'next' : `${ordinal(place)} in line`;
   $('l-song').textContent = label(entry);
-  const row = (song, tag) => el('li', {}, el('div', {}, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer)), tag ? el('em', {}, tag) : null);
+  const waiting = (song, tag) => el('li', {}, el('div', {}, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer)), tag ? el('em', {}, tag) : null);
   $('l-list').replaceChildren(
-    ...(room.now ? [row(room.now, 'Singing now')] : []),
-    ...room.queue.map((song) => row(song, song === entry ? 'You' : song.blocked ? 'Picking again' : ''))
+    ...(room.now ? [waiting(room.now, 'Singing now')] : []),
+    ...room.queue.map((song) => waiting(song, song === entry ? 'You' : song.blocked ? 'Picking again' : ''))
   );
   show('line');
 }
@@ -110,78 +113,116 @@ async function tap(button, work, onError = say) {
   }
 }
 
-function list(songs, { title, more } = {}) {
-  $('results').dataset.view = 'songs';
-  $('results').replaceChildren(...(title ? [heading(title)] : []), ...songs.map((song) => el('button', { type: 'button', onclick: () => choose(song) },
-    el('img', { src: `https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`, alt: '', loading: 'lazy' }),
-    el('div', {}, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, [song.channel, clock(song.seconds)].filter(Boolean).join(', ')))
-  )), ...(more ? [el('p', {}, "Don't see it?"), el('button', { type: 'button', className: 'line wide', onclick: () => search(true) }, 'Search all of YouTube')] : []),
-  el('p', { style: 'font-size:14px;font-weight:400' }, 'Videos from YouTube'));
+const art = (id, size = 'mq') => el('img', { src: `https://i.ytimg.com/vi/${id}/${size}default.jpg`, alt: '', loading: 'lazy' });
+const clock = (s) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '');
+const names = (song) => el('div', {}, el('b', {}, song.title), el('span', {}, song.artist || song.channel));
+const row = (song) => el('button', { type: 'button', className: 'song', onclick: () => choose(song) }, art(song.videoId), names(song), el('small', {}, clock(song.seconds)));
+const cover = (song) => el('button', { type: 'button', className: 'cover', onclick: () => choose(song) }, art(song.videoId, 'hq'), names(song));
+const more = () => el('button', { type: 'button', className: 'line wide', onclick: () => search(true) }, 'Search all of YouTube');
+const credit = () => el('p', { className: 'credit' }, 'Videos from YouTube');
+
+function fill(view, ...nodes) {
+  $('results').dataset.view = view;
+  $('results').replaceChildren(...nodes.flat().filter(Boolean));
 }
-const heading = (title) => el('div', { className: 'top shelf' }, el('b', {}, title), el('button', { type: 'button', className: 'line', onclick: () => ideas() }, 'All playlists'));
+
+/** Search results: the best match large, the rest in a list. */
+function list(songs, extra) {
+  fill('songs', cover(songs[0]), songs.slice(1).map(row), extra, credit());
+}
 
 async function browse(shelf) {
   const turn = ++latest;
-  $('results').replaceChildren(heading(shelf.title), el('p', {}, 'Getting the songs...'));
+  const heading = el('div', { className: 'heading' }, el('h1', {}, shelf.title), el('p', {}, shelf.channel), el('button', { type: 'button', className: 'line', onclick: () => ideas() }, 'All playlists'));
+  fill('songs', heading, el('p', { className: 'wait' }, 'Getting the songs...'));
   scrollTo(0, 0);
   try {
     const songs = await api(`rooms/${code}/playlists?id=${encodeURIComponent(shelf.id)}`, { token: me.token });
-    if (turn === latest) list(songs, { title: shelf.title });
+    if (turn === latest) fill('songs', heading, songs.map(row), credit());
   } catch (error) { if (turn === latest) ideas(error.message); }
 }
 
 async function loadShelves() {
   if (!me?.canSearch) return;
   shelves = await api(`rooms/${code}/playlists`, { token: me.token }).catch(() => []);
+  if (shelves.length) featured = await api(`rooms/${code}/playlists?id=${encodeURIComponent(shelves[0].id)}`, { token: me.token }).catch(() => []);
   if (!$('q').value && $('results').dataset.view === 'ideas') ideas();
 }
-const clock = (s) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '');
 
+/** What guests see before they search. */
 function ideas(message) {
-  $('results').dataset.view = 'ideas';
-  const nodes = message ? [el('p', { className: 'bad' }, message)] : [];
-  if (me?.canSearch && !shelves) nodes.push(el('p', {}, 'Getting song ideas...'));
-  else if (shelves?.length) {
-    nodes.push(el('p', {}, 'Browse the karaoke channels'), ...shelves.map((shelf) => el('button', { type: 'button', onclick: () => browse(shelf) },
-      el('img', { src: `https://i.ytimg.com/vi/${shelf.videoId}/mqdefault.jpg`, alt: '', loading: 'lazy' }),
-      el('div', {}, el('b', {}, shelf.title), el('span', {}, shelf.channel), el('small', {}, `${shelf.count} songs`)))));
-  } else if (me?.canSearch) {
-    nodes.push(el('p', {}, 'Not sure? Try one of these.'), ...IDEAS.map(([title, artist]) =>
-      el('button', { type: 'button', onclick: () => { $('q').value = `${title} ${artist}`; search(); } }, el('div', {}, el('b', {}, title), el('span', {}, artist)))));
-  } else {
-    nodes.push(el('p', {}, 'Find a karaoke video on YouTube, copy its link, then paste it here.'),
-      el('a', { className: 'button main', href: 'https://www.youtube.com/results?search_query=karaoke', target: '_blank', rel: 'noopener' }, 'Open YouTube'));
+  const bad = message && el('p', { className: 'bad' }, message);
+  if (me?.canSearch && !shelves) return fill('ideas', bad, el('p', { className: 'wait' }, 'Getting song ideas...'));
+  if (shelves?.length) {
+    return fill('ideas', bad,
+      el('h2', {}, shelves[0].title),
+      el('div', { className: 'strip' }, featured.slice(0, 12).map(cover)),
+      shelves.length > 1 && [el('h2', {}, 'Playlists'), el('div', { className: 'tiles' }, shelves.slice(1).map((shelf) =>
+        el('button', { type: 'button', className: 'tile', onclick: () => browse(shelf) }, art(shelf.videoId, 'hq'), el('b', {}, shelf.title), el('span', {}, shelf.channel))))],
+      credit());
   }
-  $('results').replaceChildren(...nodes);
+  if (me?.canSearch) {
+    return fill('ideas', bad, el('h2', {}, 'Try one of these'), IDEAS.map(([title, artist]) =>
+      el('button', { type: 'button', className: 'song', onclick: () => { $('q').value = `${title} ${artist}`; typed(); search(); } }, names({ title, artist }))));
+  }
+  fill('ideas', bad, el('h2', {}, 'Paste a YouTube link'), el('p', { className: 'wait' }, 'Find a karaoke video on YouTube, copy its link, then paste it above.'),
+    el('a', { className: 'button main wide', href: 'https://www.youtube.com/results?search_query=karaoke', target: '_blank', rel: 'noopener' }, 'Open YouTube'));
 }
 
 function choose(song) {
   picked = song;
   picking = 'confirm';
-  $('shot').src = `https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`;
+  $('shot').src = `https://i.ytimg.com/vi/${song.videoId}/hqdefault.jpg`;
   $('song').value = song.title;
   $('artist').value = song.artist;
+  $('fix').open = false;
+  naming();
   problem($('confirm-bad'));
   render();
 }
+function naming() {
+  $('c-title').textContent = $('song').value;
+  $('c-artist').textContent = $('artist').value;
+}
 
-async function search(everywhere = false) {
+const isLink = (words) => /youtu\.?be/i.test(words) && /[/.]/.test(words);
+
+/** Shows matches from the playlists as the guest types, which costs no searches. */
+let pause;
+function typed() {
+  const words = $('q').value.trim();
+  const turn = ++latest;
+  $('clear').hidden = !$('q').value;
+  clearTimeout(pause);
+  if (!words) return ideas();
+  if (isLink(words)) { pause = setTimeout(search, 300); return; }
+  if (!me.canSearch || words.length < 2) return;
+  pause = setTimeout(async () => {
+    const songs = await api(`rooms/${code}/instant?q=${encodeURIComponent(words)}`, { token: me.token }).catch(() => []);
+    if (turn !== latest) return;
+    if (songs.length) list(songs, more());
+    else fill('songs', el('p', { className: 'wait' }, `"${words}" isn't in the playlists.`), more());
+  }, 150);
+}
+
+async function search(everywhere) {
   const words = $('q').value.trim();
   if (!words) return ideas();
   const turn = ++latest;
+  clearTimeout(pause);
   $('q').blur();
-  $('results').dataset.view = 'search';
-  $('results').replaceChildren(el('p', {}, 'Looking on YouTube...'));
+  fill('songs', el('p', { className: 'wait' }, 'Looking on YouTube...'));
+  scrollTo(0, 0);
   try {
-    if (/youtu\.?be/i.test(words) && /[/.]/.test(words)) {
+    if (isLink(words)) {
       const link = words.match(/\S*youtu\S*/i)[0];
       const song = await api(`rooms/${code}/lookup?link=${encodeURIComponent(link)}`, { token: me.token });
       if (turn === latest) { ideas(); choose(song); }
       return;
     }
-    const { songs, more } = await api(`rooms/${code}/search?q=${encodeURIComponent(words)}${everywhere ? '&all' : ''}`, { token: me.token });
+    const found = await api(`rooms/${code}/search?q=${encodeURIComponent(words)}${everywhere === true ? '&all' : ''}`, { token: me.token });
     if (turn !== latest) return;
-    if (songs.length) list(songs, { more }); else ideas('No karaoke video found. Try fewer words.');
+    if (found.songs.length) list(found.songs, found.more && more()); else ideas('No karaoke video found. Try fewer words.');
   } catch (error) {
     if (error.status === 401) { me = null; store.drop(key); return render(); }
     if (turn === latest) ideas(error.message);
@@ -206,15 +247,18 @@ $('enter').addEventListener('submit', (event) => {
   else problem($('code-bad'), 'The code is four letters.');
 });
 $('search').addEventListener('submit', (event) => { event.preventDefault(); search(); });
-$('q').addEventListener('input', () => { if (!$('q').value) { latest++; ideas(); } });
+$('q').addEventListener('input', typed);
+$('clear').onclick = () => { $('q').value = ''; typed(); $('q').focus(); };
+for (const id of ['song', 'artist']) $(id).addEventListener('input', naming);
 $('spot').onclick = () => { picking = null; render(); };
 $('back').onclick = () => { picking = 'find'; render(); };
-$('swap').onclick = () => { [$('song').value, $('artist').value] = [$('artist').value, $('song').value]; };
+$('swap').onclick = () => { [$('song').value, $('artist').value] = [$('artist').value, $('song').value]; naming(); };
 $('submit').onclick = () => tap($('submit'), async () => {
   if (!$('song').value.trim()) throw new Error('Add the name of the song.');
   const view = await call('song', { videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
   picking = null;
   $('q').value = '';
+  $('clear').hidden = true;
   $('partner').value = '';
   ideas();
   return view;

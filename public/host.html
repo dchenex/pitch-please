@@ -20,7 +20,6 @@
 
 <main id="party" hidden>
   <div id="left">
-    <h1>Pitch, Please</h1>
     <div id="screen">
       <div id="video"></div>
       <div id="panel">
@@ -35,18 +34,17 @@
     <div id="now" hidden>
       <div><p id="n-title" class="show"></p><p id="n-artist"></p><p id="n-singer"></p></div>
       <div class="controls">
-        <button class="line" id="toggle">Pause</button>
-        <button class="line" id="blocked">Video won't play</button>
-        <button class="main" id="finish">End this song</button>
+        <button id="toggle" aria-label="Pause"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path id="toggle-icon" d="M6 4H10V20H6ZM14 4H18V20H14Z"/></svg></button>
+        <button id="finish" aria-label="Skip to the next song"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4L15 12L4 20ZM17 4H20V20H17Z"/></svg></button>
       </div>
     </div>
   </div>
   <aside id="side">
-    <div id="scan"><img id="qr" alt="QR code that opens the party on a phone"><div><span>Scan to sing, or enter room</span><b id="room-code"></b><small id="address"></small></div></div>
-    <div class="top"><h2>Up next</h2><button class="line" id="edit" aria-pressed="false">Edit line</button></div>
+    <div class="top"><h2>Up next</h2><button class="line" id="edit" aria-pressed="false">Edit</button></div>
     <ol class="songs" id="queue"></ol>
     <div id="undo" role="status" hidden><span id="undo-text"></span><button id="undo-button">Undo</button></div>
-    <button class="line" id="end" hidden>End the party</button>
+    <div id="manage" hidden><button class="line" id="blocked">Video won't play</button><button class="line" id="end">End the party</button></div>
+    <div id="scan"><img id="qr" alt="QR code that opens the party on a phone"><div><b id="room-code"></b><small id="address"></small></div></div>
   </aside>
 </main>
 <div class="toast" id="toast" role="alert" hidden></div>
