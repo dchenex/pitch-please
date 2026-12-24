@@ -127,11 +127,10 @@ function leaving(song) {
 }
 const coverOf = (song) => coverFor(code, song);
 
-/** Flashes a button in the party's colors. Done when the flash is. */
-async function flash(button) {
+/** Fills a button with the party's colors. Done as soon as that was seen, so nobody waits for it; `tap` clears it. */
+async function flash(button, ms = 140) {
   button.classList.add('chosen');
-  await wait(440);
-  button.classList.remove('chosen');
+  await wait(ms);
 }
 
 /** Opens the song picker, to add a song or to replace the one with this id. */
@@ -156,6 +155,7 @@ async function tap(button, work, onError = say) {
     onError(error.message);
   } finally {
     button.disabled = false;
+    button.classList.remove('chosen');
   }
 }
 
@@ -172,7 +172,7 @@ function fill(view, ...nodes) {
   $('results').dataset.view = view;
   $('results').replaceChildren(...nodes.flat().filter(Boolean));
   // A new list arrives row by row. Results that only narrow while typing stay still.
-  if (fresh) [...$('results').children].slice(0, 9).forEach((node, i) => { node.style.animationDelay = `${i * 35}ms`; node.classList.add('arrive'); });
+  if (fresh) [...$('results').children].slice(0, 7).forEach((node, i) => { node.style.animationDelay = `${i * 25}ms`; node.classList.add('arrive'); });
 }
 
 /** Search results: the best match large, the rest in a list. */
@@ -380,7 +380,7 @@ $('submit').onclick = () => tap($('submit'), async () => {
   adding = true;
   const sent = call('song', { replace: swapping, videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
   // The button flickers in the party's colors before the line shows the song in the same ones.
-  const view = await Promise.all([sent, flash($('submit'))]).then(([answer]) => answer).finally(() => {
+  const view = await Promise.all([sent, flash($('submit'), 300)]).then(([answer]) => answer).finally(() => {
     adding = false;
   });
   fresh = view.queue.find((song) => song.guestId === me.id && !had.has(song.id))?.id ?? swapping;

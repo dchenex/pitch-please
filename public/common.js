@@ -102,19 +102,40 @@ export const loadYouTube = () => (youtube ??= new Promise((resolve, reject) => {
 
 /* Motion. Nothing moves for people who ask their device for less of it. */
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-const EASE = 'cubic-bezier(.2, .8, .2, 1)';
+const spring = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease-out'; // from app.css
+const SPRING = spring('--spring');
+const BOUNCE = spring('--bounce');
+
+/* Buttons answer the moment a finger lands, even when the tap is too short for the browser to show it. */
+let release = () => {};
+document.addEventListener('pointerdown', (event) => {
+  release();
+  const button = event.target.closest?.('button, .button');
+  if (!button || button.disabled || event.button) return;
+  let down = 0;
+  const press = () => { button.classList.add('pressed'); down = performance.now(); };
+  const wait = setTimeout(press, button.closest('#results') ? 60 : 0); // in a list, the finger may be about to scroll
+  release = (event) => {
+    release = () => {};
+    clearTimeout(wait);
+    if (event?.type === 'pointerup' && !down) press();
+    if (down) setTimeout(() => button.classList.remove('pressed'), Math.max(0, 110 - (performance.now() - down)));
+  };
+});
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (event) => release(event));
 
 /** Fades something in where it stands, for text and pictures that change in place. */
 export function appear(...nodes) {
-  if (!still.matches) for (const node of nodes) node.animate([{ opacity: 0, transform: 'translateY(8px)' }, {}], { duration: 280, easing: EASE });
+  if (still.matches) return;
+  nodes.filter((node) => !node.hidden).forEach((node, i) => node.animate([{ opacity: 0, transform: 'translateY(10px)' }, {}], { duration: 500, delay: i * 30, easing: SPRING, fill: 'backwards' }));
 }
 
+/** A short beat for something that just changed in place, like a countdown. */
+export const pop = (node) => still.matches || node.animate([{ transform: 'scale(1.16)' }, {}], { duration: 520, easing: BOUNCE });
 /**
  * Lets the rows of a list slide to their new places. Call it before anything on the page
  * changes, then call what it returns with the new rows, each carrying its own data-id.
  */
-/** A short beat for something that just changed in place, like a countdown. */
-export const pop = (node) => still.matches || node.animate([{ transform: 'scale(1.12)' }, {}], { duration: 260, easing: EASE });
 export function glide(list) {
   const seen = list.getClientRects().length > 0 && !still.matches;
   const rows = () => [...list.children].filter((row) => !row.inert);
@@ -131,7 +152,7 @@ export function glide(list) {
       const now = row.getBoundingClientRect();
       const [x, y] = [was.left - now.left, was.top - now.top];
       if (Math.abs(x) < 1 && Math.abs(y) < 1) continue;
-      row.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 320, easing: EASE, composite: 'add' });
+      row.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 500, easing: SPRING, composite: 'add' });
       if (y < -20) row.animate([{ opacity: 1 }, { opacity: .35 }, { opacity: 1 }], { duration: 320 }); // lets the one passing it stand out
     }
     for (const { row, box } of old.values()) { // gone from the list: fade out on the spot
