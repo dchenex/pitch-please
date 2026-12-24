@@ -61,7 +61,7 @@
 <section id="line" hidden>
   <div class="place pad" style="gap:4px"><p id="l-singer" style="font-size:18px;font-weight:700"></p><h1 id="l-place"></h1><p id="l-song" style="font-size:17px;margin-top:6px"></p></div>
   <ol class="songs grow" id="l-list"></ol>
-  <div class="pad"><div class="row"><button class="main" id="change">Change song</button><button class="line" id="leave">Leave the line</button></div></div>
+  <div class="pad bar"><div class="row"><button class="main" id="l-add">Add another song</button><button class="line" id="leave">Leave the line</button></div></div>
 </section>
 
 <section id="up" hidden>
@@ -69,15 +69,15 @@
     <h1>You're up!</h1>
     <div><p id="u-title" class="big"></p><p id="u-artist" class="mid"></p></div>
     <p id="u-singer" style="font-size:18px"></p>
-    <p id="u-later" hidden></p>
     <button class="main push" id="coming">I'm on my way</button>
     <button class="line" id="yield">Let one person go first</button>
     <button class="line" id="u-add">Add another song</button>
+    <ol class="songs mine" id="u-later" aria-label="Your next songs"></ol>
   </div>
 </section>
 
 <section id="onstage" hidden>
-  <div class="pad grow" style="padding-top:56px"><h1>The stage is yours</h1><div><p id="o-title" class="big"></p><p id="o-artist" class="mid"></p></div><p id="o-text" style="font-size:18px"></p><p id="o-later" hidden></p><button class="line push" id="o-add">Add another song</button></div>
+  <div class="pad grow" style="padding-top:56px"><h1>The stage is yours</h1><div><p id="o-title" class="big"></p><p id="o-artist" class="mid"></p></div><p id="o-text" style="font-size:18px"></p><ol class="songs mine" id="o-later" aria-label="Your next songs"></ol><button class="line push" id="o-add">Add another song</button></div>
 </section>
 </main>
 <div class="toast" id="toast" role="status" hidden></div>

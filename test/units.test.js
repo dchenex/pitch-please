@@ -34,40 +34,48 @@ test('songs play in order and a second tap on End does nothing', () => {
   assert.equal(view().now.title, 'Song 1');
 });
 
-test('one waiting song per guest; changing it keeps the place', () => {
+test('changing a song keeps the place', () => {
   const { rooms, code, guests, view } = party();
-  assert.throws(() => rooms.submit(code, guests[1].token, song(9)), /already have a song/);
   rooms.submit(code, guests[1].token, song(9), 'Dee', view().queue[1].id);
   assert.deepEqual(titles(view()), ['Song 0', 'Song 9', 'Song 2']);
   assert.equal(view().queue[1].singer, 'Ben and Dee');
 });
 
-test('a singer can line up one more song while theirs is up or on stage', () => {
+test('a guest can have three songs waiting besides the one that is up or on stage', () => {
   const { rooms, code, guests, host, view } = party(['Ana', 'Ben']);
-  const { token } = guests[0];
+  const [ana, ben] = guests.map((guest) => guest.token);
   const first = view().nextId;
-  rooms.submit(code, token, song(5)); // up: goes to the back, and the current song stays
-  assert.deepEqual(titles(view()), ['Song 0', 'Song 1', 'Song 5']);
-  assert.throws(() => rooms.submit(code, token, song(6)), /already have a song/);
+  for (const n of [5, 6, 7]) rooms.submit(code, ana, song(n)); // up: these go to the back
+  assert.deepEqual(titles(view()), ['Song 0', 'Song 1', 'Song 5', 'Song 6', 'Song 7']);
+  assert.throws(() => rooms.submit(code, ana, song(8)), /already have 3/);
   host('start', { id: first });
-  assert.throws(() => rooms.submit(code, token, song(6)), /already have a song/);
-  assert.throws(() => rooms.submit(code, token, song(6), '', first), /no longer in line/);
-  rooms.submit(code, token, song(6), '', view().queue[1].id);
-  assert.equal(view().now.title, 'Song 0');
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 6']);
-  rooms.leave(code, token);
-  rooms.submit(code, token, song(7)); // on stage with nothing waiting
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 7']);
+  assert.throws(() => rooms.submit(code, ana, song(8)), /already have 3/);
+  assert.throws(() => rooms.submit(code, ana, song(8), '', first), /no longer in line/);
+  rooms.submit(code, ana, song(8), '', view().queue[2].id);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 5', 'Song 8', 'Song 7']);
+  rooms.leave(code, ben, view().queue[1].id); // someone else's song stays
+  assert.equal(view().queue.length, 4);
+  rooms.leave(code, ana, view().queue[2].id);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 5', 'Song 7']);
+  rooms.submit(code, ben, song(9)); // waiting behind someone on stage counts too
+  rooms.submit(code, ben, song(10));
+  assert.throws(() => rooms.submit(code, ben, song(11)), /already have 3/);
+  rooms.leave(code, ana);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 9', 'Song 10']);
 });
 
-test('a second song of your own is not "someone else", and undo still works with it', () => {
+test('letting one person go first skips your own other songs', () => {
   const { rooms, code, guests, host, view } = party(['Ana']);
-  rooms.submit(code, guests[0].token, song(5));
-  assert.throws(() => rooms.yield(code, guests[0].token), /Nobody else/);
-  const [a] = view().queue;
+  const { token } = guests[0];
+  rooms.submit(code, token, song(5));
+  assert.throws(() => rooms.yield(code, token), /Nobody else/);
+  rooms.submit(code, rooms.join(code, 'Ben').token, song(1));
+  rooms.yield(code, token);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 0', 'Song 5']);
+  const [, a] = view().queue;
   host('remove', { id: a.id });
   host('undo', { id: a.id });
-  assert.deepEqual(titles(view()), ['Song 0', 'Song 5']);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 0', 'Song 5']);
 });
 
 test('a video that will not play is skipped and its singer keeps the front spot', () => {

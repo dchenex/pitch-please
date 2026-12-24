@@ -163,7 +163,7 @@ let sure = 0;
 $('end').onclick = () => {
   if (Date.now() - sure > 4000) {
     sure = Date.now();
-    $('end').textContent = 'Tap again to end the party';
+    $('end').textContent = 'Are you sure?';
     setTimeout(() => { $('end').textContent = 'End the party'; }, 4000);
     return;
   }
