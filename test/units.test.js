@@ -170,7 +170,30 @@ test('splits karaoke titles into song and artist', () => {
     'ABBA - Dancing Queen - Karaoke Version from Zoom Karaoke': ['Dancing Queen', 'ABBA'],
     'Queen - Bohemian Rhapsody (Official Video Remastered)': ['Bohemian Rhapsody', 'Queen'],
     'Jolene by Dolly Parton (Karaoke)': ['Jolene', 'Dolly Parton'],
-    'Wannabe karaoke': ['Wannabe', '']
+    'Wannabe karaoke': ['Wannabe', ''],
+    // Words about the recording go, with or without brackets.
+    'Adele - Hello (Higher Key) Karaoke': ['Hello', 'Adele'],
+    'Adele - Hello Lower Key Karaoke Instrumental': ['Hello', 'Adele'],
+    'Adele - Hello (Karaoke Instrumental) [Female Key]': ['Hello', 'Adele'],
+    'Adele - Hello - Female - Karaoke': ['Hello', 'Adele'],
+    'Adele - Hello Female Karaoke': ['Hello', 'Adele'],
+    'Adele - Hello Karaoke Male Version': ['Hello', 'Adele'],
+    'Adele - Hello (Male)': ['Hello', 'Adele'],
+    'Adele - Hello -3 Semitones (Instrumental)': ['Hello', 'Adele'],
+    'Adele - Hello in the key of F# minor | Karaoke': ['Hello', 'Adele'],
+    'Adele - Hello Male/Female Key': ['Hello', 'Adele'],
+    'Dancing Queen Karaoke - ABBA': ['ABBA', 'Dancing Queen'],
+    'Karaoke Jolene': ['Jolene', ''],
+    'Adele - Hello - Sing King Karaoke': ['Hello', 'Adele'],
+    'KARAOKE | Adele - Hello': ['Hello', 'Adele'],
+    // Songs that are really called that keep their names.
+    'Creed - Higher (Karaoke Version)': ['Higher', 'Creed'],
+    'Steve Winwood - Higher Love (Lower Key Karaoke)': ['Higher Love', 'Steve Winwood'],
+    'Keith Urban - Female (Karaoke)': ['Female', 'Keith Urban'],
+    'Keith Urban - Female Karaoke': ['Female', 'Keith Urban'],
+    'Ally Brooke - Low Key (Karaoke)': ['Low Key', 'Ally Brooke'],
+    'Alicia Keys - No One Karaoke': ['No One', 'Alicia Keys'],
+    'The Buggles - Video Killed the Radio Star (Karaoke)': ['Video Killed the Radio Star', 'The Buggles']
   };
   for (const [raw, [title, artist]] of Object.entries(cases)) assert.deepEqual(splitTitle(raw), { title, artist }, raw);
 });
