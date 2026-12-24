@@ -66,7 +66,6 @@ function render() {
   if (up && !before.up && !adding) {
     picking = null;
     swapping = null;
-    buzz([200, 100, 200]);
   }
   if (refused && refused.id !== before.refused) { swapping = refused.id; picking = 'find'; }
   if (refused && !entry && !singing && !picking) swapping = refused.id;
@@ -127,18 +126,6 @@ function leaving(song) {
   return button;
 }
 const coverOf = (song) => coverFor(code, song);
-
-/** Makes the phone buzz. iPhones have no way to ask for that, but they tap when a switch flips. */
-function buzz(pattern) {
-  try {
-    if (navigator.vibrate) return void navigator.vibrate(pattern);
-    const flip = el('label', { hidden: true }, el('input', { type: 'checkbox' }));
-    flip.firstChild.setAttribute('switch', '');
-    document.body.append(flip);
-    flip.click();
-    flip.remove();
-  } catch { /* not allowed until the first tap */ }
-}
 
 /** Flashes a button in the party's colors. Done when the flash is. */
 async function flash(button) {
@@ -391,7 +378,6 @@ $('submit').onclick = () => tap($('submit'), async () => {
   if (!$('song').value.trim()) throw new Error('Add the name of the song.');
   const had = new Set(mine().map((song) => song.id));
   adding = true;
-  buzz(20);
   const sent = call('song', { replace: swapping, videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
   // The button flickers in the party's colors before the line shows the song in the same ones.
   const view = await Promise.all([sent, flash($('submit'))]).then(([answer]) => answer).finally(() => {

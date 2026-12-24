@@ -13,9 +13,11 @@ const LOGO_NAME = 0.9375;
 const LOGO_EDGE = 0.0312;
 const LOGO_TOP = 0.3943;
 const COUNTDOWN = 5; // seconds the next singer gets to reach the microphone
+const LEAD = 3; // the video starts this many seconds before the countdown ends, and its sound fades in
 let started = false; // someone clicked start in this window, so later songs may start by themselves
 let held = false; // the host asked the countdown to wait
 let count = null; // { id, until } while counting down
+let lead = null; // the next song, once its video plays under the end of the countdown
 let pending = null; // the song the server is being asked to start
 let asked = null; // the song the skip button is about
 let starting = Promise.resolve(); // settles once the server knows which song is on
@@ -43,8 +45,10 @@ function say(message, ms = 7000) {
 const youtube = loadYouTube();
 youtube.catch((error) => say(error.message, 60000));
 
+let loaded = null; // the song the player was last asked for
 async function load(song) {
   playingId = song.id;
+  loaded = song;
   const YT = await youtube;
   if (playingId !== song.id) return;
   if (player) {
@@ -59,8 +63,8 @@ async function load(song) {
     events: {
       onReady: () => {
         playerReady = true;
-        const wanted = room?.now;
-        if (wanted && wanted.id === playingId && wanted.id !== song.id) player.loadVideoById(wanted.videoId);
+        if (!playingId) player.stopVideo();
+        else if (playingId !== song.id) player.loadVideoById(loaded.videoId);
         else player.playVideo();
       },
       onStateChange: ({ data }) => {
@@ -73,6 +77,7 @@ async function load(song) {
       onError: async ({ data }) => {
         if (data === 153) return say(`YouTube won't play on this address. Open http://localhost:${location.port || 80}/host on this computer instead.`, 60000);
         const failed = playingId;
+        if (failed && failed === lead) start(loaded); // the server only hears about songs that are on
         await starting; // YouTube can refuse a video before the server has answered
         if (failed && room?.now?.id === failed && failed === playingId) insist('blocked', playingId);
       }
@@ -82,7 +87,25 @@ async function load(song) {
 
 function stop() {
   playingId = null;
+  lead = null;
   if (playerReady) player.stopVideo();
+  full();
+}
+
+let fade = null; // { from, until, volume } while the sound comes up to the volume it had before
+function full() {
+  if (fade && playerReady) player.setVolume(fade.volume);
+  fade = null;
+}
+/** The next video starts under the end of the countdown, so a quiet opening is over sooner. */
+function early(song) {
+  lead = song.id;
+  render(); // YouTube wants its player in plain view whenever it plays
+  if (playerReady) {
+    fade = { from: Date.now(), until: count.until, volume: player.getVolume() };
+    player.setVolume(0);
+  }
+  load(song).catch((error) => say(error.message));
 }
 
 /* The screen */
@@ -116,23 +139,30 @@ function render() {
   if (!room) return;
   const { now, queue, notice } = room;
   const settle = glide($('queue'));
-  if (playingId && playingId !== pending && now?.id !== playingId) stop();
-  const live = Boolean(now) && now.id === playingId;
   const next = queue.find((song) => song.id === room.nextId);
+  if (lead && (held || !started || now || next?.id !== lead)) lead = null;
+  if (playingId && playingId !== pending && playingId !== lead && now?.id !== playingId) stop();
+  countdown(next);
+  const live = Boolean(now) && now.id === playingId;
+  const shown = live || Boolean(lead) || (Boolean(pending) && pending === playingId && !now && next?.id === pending); // the video, rather than the panel
+  const bar = shown || Boolean(count); // what's under the video: the song, with the countdown or the controls
   const song = now ?? next;
   paint(song);
 
-  $('panel').hidden = live;
-  $('video').style.visibility = live ? 'visible' : 'hidden';
-  $('now').hidden = !live && !editing; // the party can also be ended between songs
-  for (const node of [$('n-art').parentElement, $('progress'), $('toggle'), $('finish')]) node.hidden = !live;
+  $('panel').hidden = shown;
+  $('video').style.visibility = shown ? 'visible' : 'hidden';
+  $('now').hidden = !bar && !editing; // the party can also be ended between songs
+  for (const node of [$('progress'), $('toggle'), $('finish')]) node.hidden = !live;
+  $('n-art').parentElement.hidden = !bar;
   if (asked !== (live && now.id)) { asked = live && now.id; resetSkip(); } // never carry a "sure?" over to the next song
+  if (bar) {
+    if ($('n-art').getAttribute('src') !== coverOf(song)) { $('n-art').classList.remove('none'); $('n-art').src = coverOf(song); }
+    if ($('n-title').textContent !== song.title) lines('');
+    text('n-title', song.title);
+    text('n-artist', song.artist);
+    text('n-singer', `Sung by ${song.singer}`);
+  }
   if (live) {
-    if ($('n-art').getAttribute('src') !== coverOf(now)) { $('n-art').classList.remove('none'); $('n-art').src = coverOf(now); }
-    if ($('n-title').textContent !== now.title) lines('');
-    text('n-title', now.title);
-    text('n-artist', now.artist);
-    text('n-singer', `Sung by ${now.singer}`);
     if ($('toggle').ariaLabel !== (room.playing ? 'Pause' : 'Play')) pop($('toggle').firstElementChild);
     $('toggle').setAttribute('aria-label', room.playing ? 'Pause' : 'Play');
     $('toggle-icon').setAttribute('d', room.playing ? 'M6 4H10V20H6ZM14 4H18V20H14Z' : 'M6 3L21 12L6 21Z');
@@ -145,7 +175,6 @@ function render() {
   text('p-singer', now ? `Sung by ${now.singer}` : next ? `Sung by ${next.singer}` : 'Scan the code and pick a song.');
   $('play-next').hidden = !song;
   $('play-next').textContent = now ? 'Play it from the top' : started ? 'Start now' : 'Start the song';
-  countdown(next);
 
   $('party').classList.toggle('editing', editing);
   $('edit').textContent = editing ? 'Done' : 'Edit';
@@ -167,9 +196,10 @@ function render() {
   ));
   if (!queue.length) rows.push(row('empty', el('div', { style: 'font-size:20px' }, 'Scan to add the first song.')));
   settle(rows);
-  if (showing !== (song?.id ?? '') + live) {
-    if (showing !== null) appear(...$(live ? 'now' : 'panel').children);
-    showing = (song?.id ?? '') + live;
+  const about = `${song?.id ?? ''} ${bar}`;
+  if (showing !== about) {
+    if (showing !== null) appear(...(bar ? $('now').children : []), ...(shown ? [] : $('panel').children));
+    showing = about;
   }
   if (focus) document.querySelector(`[data-key="${CSS.escape(focus)}"]:not(:disabled)`)?.focus();
   $('undo').hidden = !removed;
@@ -180,12 +210,19 @@ function start(song) {
   removed = null;
   if (held) { held = false; report(); }
   count = null;
+  const on = lead === song.id; // its video is already playing
+  lead = null;
   pending = song.id;
   const sent = room.now ? send('play', { id: song.id }) : send('start', { id: song.id });
   // Load right away: browsers only allow sound that begins with a click. After the
   // first click this player may go on by itself.
-  load(song).catch((error) => say(error.message));
-  starting = sent.catch(() => { if (playingId === song.id) stop(); }).then(() => { pending = null; render(); });
+  if (on) render();
+  else { full(); load(song).catch((error) => say(error.message)); }
+  starting = sent.catch(() => { if (playingId === song.id) stop(); }).then(() => {
+    pending = null;
+    render();
+    if (on && room.now?.id === song.id && room.playing && player?.getPlayerState?.() === window.YT.PlayerState.PAUSED) quiet(send('pause', { id: song.id }));
+  });
 }
 $('play-next').onclick = () => {
   const song = room.now ?? room.queue.find((item) => item.id === room.nextId);
@@ -197,7 +234,8 @@ $('play-next').onclick = () => {
 };
 $('n-art').onerror = () => $('n-art').classList.add('none');
 const hold = (on) => { held = on; count = null; render(); report(); };
-$('hold').onclick = () => hold(!held);
+$('hold').onclick = () => hold(false);
+$('wait').onclick = () => hold(true);
 
 const coverOf = (song) => coverFor(host.code, song);
 const sleeve = (song) => el('img', { className: 'art', src: coverOf(song), alt: '', onerror: (event) => event.target.classList.add('none') });
@@ -222,25 +260,33 @@ function beep() {
 function countdown(next) {
   if (!started || held || pending || room.now || !next) count = null;
   else if (count?.id !== next.id) count = { id: next.id, until: Date.now() + COUNTDOWN * 1000 };
-  $('p-count').hidden = !count;
-  if (!count) $('p-count').textContent = '';
+  for (const id of ['n-count', 'wait']) $(id).hidden = !count;
+  if (!count) $('n-count').textContent = '';
   else {
     const words = `Starts in ${Math.max(1, Math.ceil((count.until - Date.now()) / 1000))}`;
-    if ($('p-count').textContent !== words) {
-      pop($('p-count'));
+    if ($('n-count').textContent !== words) {
+      pop($('n-count'));
       if (words !== 'Starts in 1') beep(); // the last second is silent, like on a film set before "action"
     }
-    $('p-count').textContent = words;
+    $('n-count').textContent = words;
   }
-  $('hold').hidden = !started || Boolean(room.now) || !next;
-  $('hold').textContent = held ? 'Resume countdown' : 'Wait';
+  $('hold').hidden = !started || !held || Boolean(room.now) || !next;
 }
 setInterval(() => {
   if (!count) return;
   const next = room.queue.find((item) => item.id === room.nextId);
   if (next && next.id === count.id && Date.now() >= count.until) start(next);
-  else countdown(next);
+  else {
+    countdown(next);
+    if (count && !lead && Date.now() >= count.until - LEAD * 1000) early(next);
+  }
 }, 40); // often enough for the beeps to sound even
+setInterval(() => {
+  if (!fade || !playerReady) return;
+  const part = (Date.now() - fade.from) / (fade.until - fade.from);
+  if (part >= 1) full();
+  else player.setVolume(Math.round(fade.volume * part ** 2)); // squared, because ears hear the first steps most
+}, 60);
 /** How far along the song is. YouTube only tells when asked. */
 let measured = null; // the song the bar was last about
 setInterval(() => {
@@ -367,15 +413,9 @@ $('create').addEventListener('submit', async (event) => {
 /** A short opener over the party screen, ending with the name in its corner. A click or a key skips it. */
 function celebrate(name) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const bars = el('div', { className: 'bars' }, ...Array.from({ length: 28 }, (_, i) => {
-    const bar = el('i');
-    bar.style.setProperty('--top', (0.35 + 0.6 * Math.abs(Math.sin(i * 1.7))).toFixed(2));
-    bar.style.animationDelay = `${(0.3 + (i % 7) * 0.06).toFixed(2)}s`;
-    return bar;
-  }));
   // Its own address, so the logo plays from the beginning.
   const logo = el('img', { src: `/logo.svg?${Date.now()}`, alt: '' });
-  const intro = el('div', { id: 'intro' }, el('div', { className: 'stage' }, bars), logo, name ? el('p', {}, name) : null);
+  const intro = el('div', { id: 'intro' }, el('div', { className: 'stage' }), logo, name ? el('p', {}, name) : null);
   const done = () => {
     clearTimeout(timer);
     removeEventListener('keydown', done);
