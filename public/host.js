@@ -12,11 +12,10 @@ let canSearch = false;
 let fixing = null; // 'ask' or 'find' while the host deals with a video that won't play
 let fixId = null;
 let turn = 0;
-// Where the letters sit inside logo.svg and mark.svg, as shares of each picture.
+// Where the letters sit inside logo.svg, as shares of the picture.
 const LOGO_NAME = 0.9375;
 const LOGO_EDGE = 0.0312;
 const LOGO_TOP = 0.3943;
-const MARK_NAME = 0.8760;
 const COUNTDOWN = 5; // seconds the next singer gets to reach the microphone
 let started = false; // someone clicked start in this window, so later songs may start by themselves
 let held = false; // the host asked the countdown to wait
@@ -344,8 +343,8 @@ function celebrate(name) {
   const settle = () => {
     const from = logo.getBoundingClientRect();
     const to = $('mark').getBoundingClientRect();
-    // Line the letters up: both pictures end with the same "e", LOGO_EDGE from the logo's own right side.
-    const scale = (to.width * MARK_NAME) / (from.width * LOGO_NAME);
+    // Line the letters up: mark.svg is only the letters, while logo.svg has room around them.
+    const scale = to.width / (from.width * LOGO_NAME);
     const x = to.right - from.left - from.width * (1 - LOGO_EDGE) * scale;
     const y = to.top - from.top - from.height * LOGO_TOP * scale;
     intro.classList.add('leaving');
