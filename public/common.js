@@ -27,6 +27,7 @@ export async function api(path, { token, body } = {}) {
 /** Follows a party live. Reconnects by itself, and at once when a sleeping phone wakes. */
 export function follow(code, onState, onLost, query = '') {
   let source, retry, over;
+  let history = []; // only sent when it grew
   const open = () => {
     if (over) return;
     clearTimeout(retry);
@@ -34,7 +35,7 @@ export function follow(code, onState, onLost, query = '') {
     source = new EventSource(`/api/rooms/${code}/events${query}`);
     source.onmessage = (event) => {
       const view = JSON.parse(event.data);
-      if (!view.ended) return onState(view);
+      if (!view.ended) return onState({ ...view, history: history = view.history ?? history });
       source.close();
       over = true;
       onLost();
@@ -154,19 +155,20 @@ export function glide(list) {
     if (list.looks !== looks) { list.looks = looks; list.replaceChildren(...next); }
     if (!seen) return;
     const home = list.getBoundingClientRect();
+    const zoom = list.currentCSSZoom ?? 1; // on very large screens
     for (const row of rows()) {
       const was = old.get(row.dataset.id)?.box;
       old.delete(row.dataset.id);
       if (!was) { appear(row); continue; }
       const now = row.getBoundingClientRect();
-      const [x, y] = [was.left - now.left, was.top - now.top];
+      const [x, y] = [(was.left - now.left) / zoom, (was.top - now.top) / zoom];
       if (Math.abs(x) < 1 && Math.abs(y) < 1) continue;
       row.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 500, easing: SPRING, composite: 'add' });
       if (y < -20) row.animate([{ opacity: 1 }, { opacity: .35 }, { opacity: 1 }], { duration: 320 }); // lets the one passing it stand out
     }
     for (const { row, box } of old.values()) { // gone from the list: fade out on the spot
       row.inert = true;
-      Object.assign(row.style, { position: 'absolute', top: `${box.top - home.top + list.scrollTop}px`, width: `${box.width}px` });
+      Object.assign(row.style, { position: 'absolute', top: `${(box.top - home.top) / zoom + list.scrollTop}px`, width: `${box.width / zoom}px` });
       list.append(row);
       row.animate([{}, { opacity: 0, transform: 'scale(.96)' }], { duration: 200, easing: 'ease-out' }).finished.then(() => row.remove(), () => row.remove());
     }

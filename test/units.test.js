@@ -7,7 +7,7 @@ import { computerName, countryOf, wifiAddress } from '../lib/app.js';
 import { fillLine } from '../lib/demo.js';
 import { Library } from '../lib/library.js';
 import { Rooms } from '../lib/rooms.js';
-import { splitTitle } from '../lib/titles.js';
+import { splitTitle, turnAround } from '../lib/titles.js';
 import { isShort, playsIn, seconds, videoIdFrom, YouTube } from '../lib/youtube.js';
 import { average, contrastWithWhite, shades } from '../public/color.js';
 import { fakeYouTube } from './fake-youtube.js';
@@ -289,6 +289,30 @@ test('finds the video in every kind of link and rejects the rest', () => {
 
 test('"made popular by" names the artist', () => {
   assert.deepEqual(splitTitle('All I Want For Christmas Is You (Made Popular By Mariah Carey) [Karaoke Version]'), { title: 'All I Want For Christmas Is You', artist: 'Mariah Carey' });
+});
+
+test('reads the titles of the channels guests see most', () => {
+  for (const [video, title, artist] of [
+    ['Gloria Gaynor - I Will Survive (Karaoke Version) with Lyrics On Screen', 'I Will Survive', 'Gloria Gaynor'],
+    ['McFly - I\'ve Got You (Karaoke Studio Version) (No Backing Vocals) with Lyrics On Screen', "I've Got You", 'McFly'],
+    ["Toto - Africa 🎤 Karaoke ⚡Rock 80's", 'Africa', 'Toto'],
+    ["Ramones - Merry Christmas (I Don't Want to Fight Tonight)🎄 Karaoke ⚡Rock 80's", "Merry Christmas (I Don't Want to Fight Tonight)", 'Ramones'],
+    ['Radiohead • High And Dry (CC Karaoke / Instrumental) [UVR]', 'High And Dry', 'Radiohead'],
+    ['Harry Styles - As It Was (Karaoke With Lyrics)@StingrayKaraoke', 'As It Was', 'Harry Styles'],
+    ['Pink Floyd • Another Brick In The Wall [Part 2] (CC Karaoke) [UVR]', 'Another Brick In The Wall [Part 2]', 'Pink Floyd'],
+    ['Ke$ha - Tik Tok (Karaoke Version)', 'Tik Tok', 'Ke$ha']
+  ]) assert.deepEqual(splitTitle(video), { title, artist }, video);
+});
+
+test('channels that write the song before the artist are turned around, and the others are not', () => {
+  const singers = ['ABBA', 'Queen', 'Adele', 'The Beatles'];
+  const song = (channelId, first, second) => ({ channelId, artist: first, title: second });
+  const usual = Array.from({ length: 24 }, (_, i) => song('usual', singers[i % 4], `Song ${i}`));
+  const other = Array.from({ length: 24 }, (_, i) => song('other', `Tune ${i}`, i < 12 ? singers[i % 4] : 'Local Band'));
+  const mixed = song('other', 'Beatles', 'Hey Jude'); // one the usual way round, in a channel that isn't
+  const few = [song('few', 'Tune', 'ABBA')];
+  turnAround([...usual, ...other, mixed, ...few]);
+  assert.deepEqual([usual[0].artist, other[0].artist, other[20].artist, other[20].title, mixed.artist, few[0].artist], ['ABBA', 'ABBA', 'Local Band', 'Tune 20', 'Beatles', 'Tune']);
 });
 
 test('splits karaoke titles into song and artist', () => {

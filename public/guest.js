@@ -50,6 +50,11 @@ function show(id) {
     const steps = ['welcome', 'find', 'confirm', 'line', 'recap'];
     $(id).style.setProperty('--from', steps.indexOf(id) < steps.indexOf(shown) ? '-28px' : '28px'); // back comes from the left
   }
+  if (shown && shown !== id) { // screen readers and keyboards go on from the top of the new page
+    const title = $(id).querySelector('h1');
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+  }
   shown = id;
   seat();
   if (id === 'confirm') check(picked); else if (preview) endPreview();

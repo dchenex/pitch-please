@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pitch, Please host screen</title>
 <link rel="icon" href="/icon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Righteous&display=swap">
+<link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/righteous.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
 <link rel="modulepreload" href="/host.js">
 <link rel="modulepreload" href="/common.js">
@@ -54,7 +53,7 @@
   </div>
   <aside id="side">
     <div class="top"><h2>Up next</h2><div class="tools"><button class="line" id="phone" hidden>Use my phone</button><button class="line" id="edit" aria-pressed="false">Edit</button></div></div>
-    <ol class="songs" id="queue"></ol>
+    <ol class="songs" id="queue" tabindex="0" aria-label="Up next"></ol>
     <div id="undo" role="status" hidden><span id="undo-text"></span><button id="undo-button">Undo</button></div>
     <div id="scan"><div><p id="room-name" hidden></p><span>Join now</span><b id="room-code"></b></div><img id="qr" alt="QR code that opens the party on a phone"><small>Or go to<b id="address"></b></small></div>
     <div id="pair" hidden><div><span>Host only</span><small>Scan with your own phone<br>to run the party from it.<br>Works once, for 2 minutes.</small></div><div id="pair-qr"></div></div>
@@ -63,7 +62,7 @@
 </main>
 <main id="wrap" hidden>
   <header><div><p id="w-name"></p><h1>That's a wrap</h1><p id="w-count"></p></div><button class="main" id="again">Start another party</button></header>
-  <ol class="songs" id="w-list"></ol>
+  <ol class="songs" id="w-list" tabindex="0" aria-label="What everyone sang"></ol>
   <footer><p>This list is on your phones too.</p><img src="/mark.svg" alt="Pitch, Please" width="1201" height="182"></footer>
 </main>
 <div class="toast" id="toast" role="alert" hidden></div>

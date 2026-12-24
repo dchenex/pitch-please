@@ -153,6 +153,31 @@ test('a guest browses, pastes a link, and looks after their own songs', async ()
   assert.equal((await call(`/api/cover/${host.code}/${sung.id}`)).status, 200);
 });
 
+test('phones get the list of sung songs only when it grew', async () => {
+  const { data: host } = await call('/api/rooms', { body: {} });
+  const room = `/api/rooms/${host.code}`;
+  const { data: { token } } = await call(`${room}/join`, { body: { name: 'Ana' } });
+  const reader = (await fetch(`${base}${room}/events`)).body.pipeThrough(new TextDecoderStream()).getReader();
+  const news = async () => JSON.parse((await reader.read()).value.slice(6));
+  const act = (action, id) => call(`${room}/host`, { token: host.hostToken, body: { action, id } });
+  assert.deepEqual((await news()).history, []);
+  const { data: view } = await call(`${room}/song`, { token, body: { videoId: 'aaaaaaaaaa1', title: 'One', artist: 'A' } });
+  assert.ok(!('history' in await news()));
+  await act('start', view.nextId);
+  await news();
+  await act('finish', view.nextId);
+  assert.equal((await news()).history[0].title, 'One');
+  for (const action of ['finish', 'blocked', 'pause']) assert.equal((await act(action)).status, 200); // nothing is on, so nothing happens
+  await reader.cancel();
+});
+
+test('the fonts come from the party itself', async () => {
+  const { response } = await call('/fonts/figtree.woff2');
+  assert.equal(response.headers.get('content-type'), 'font/woff2');
+  assert.match(response.headers.get('cache-control'), /max-age/);
+  for (const path of ['/', '/host', '/remote', '/app.css']) assert.doesNotMatch(await (await fetch(base + path)).text(), /fonts\.g/);
+});
+
 test('odd addresses get a plain answer', async () => {
   const ask = (path) => new Promise((resolve, reject) => { get({ host: '127.0.0.1', port: server.address().port, path }, (answer) => { answer.resume(); resolve(answer.statusCode); }).on('error', reject); });
   assert.deepEqual(await Promise.all(['//', '/%', '/%2e%2e/server.js', '/api/nothing'].map(ask)), [400, 404, 404, 404]);
