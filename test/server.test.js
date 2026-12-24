@@ -57,7 +57,7 @@ test('refuses strangers, bad codes, other sites and huge requests', async () => 
 
 test('serves the pages, a QR code, and what the YouTube player needs', async () => {
   const { data: host } = await call('/api/rooms', { body: {} });
-  for (const path of ['/', '/host', `/${host.code}`, '/app.css', '/guest.js', '/host.js', '/common.js', '/color.js', '/icon.svg']) assert.equal((await call(path)).status, 200, path);
+  for (const path of ['/', '/host', `/${host.code}`, '/app.css', '/guest.js', '/host.js', '/common.js', '/color.js', '/icon.svg', '/logo.svg']) assert.equal((await call(path)).status, 200, path);
   const { response } = await call('/host');
   assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   assert.match((await call(`/api/rooms/${host.code}/qr.svg`)).response.headers.get('content-type'), /svg/);

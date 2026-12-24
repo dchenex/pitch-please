@@ -10,7 +10,7 @@
 </head>
 <body class="host">
 <main id="start" hidden>
-  <h1 class="brand">Pitch, Please</h1>
+  <h1 class="brand"><img src="/logo.svg" alt="Pitch, Please" width="1281" height="350"></h1>
   <p style="font-size:22px">Put this screen on your TV. Guests scan a code, pick a song and get in line.</p>
   <form id="create">
     <label>Party name (optional)<input id="party-name" maxlength="40" autocomplete="off" placeholder="Daniel's party"></label>
@@ -47,7 +47,7 @@
       </div>
     </div>
     <div id="now" hidden>
-      <div><p id="n-title" class="show"></p><p id="n-artist"></p><p id="n-singer"></p></div>
+      <div class="playing"><img id="n-art" class="art" alt=""><div><p id="n-title" class="show"></p><p id="n-artist"></p><p id="n-singer"></p></div></div>
       <div class="controls" id="controls">
         <button id="toggle" aria-label="Pause"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path id="toggle-icon" d="M6 4H10V20H6ZM14 4H18V20H14Z"/></svg></button>
         <button id="finish">Skip song</button>

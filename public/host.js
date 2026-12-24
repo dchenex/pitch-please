@@ -120,6 +120,7 @@ function render() {
   $('now').hidden = !live;
   if (asked !== (live && now.id)) { asked = live && now.id; resetSkip(); } // never carry a "sure?" over to the next song
   if (live) {
+    if ($('n-art').getAttribute('src') !== coverOf(now)) { $('n-art').classList.remove('none'); $('n-art').src = coverOf(now); }
     text('n-title', now.title);
     text('n-artist', now.artist);
     text('n-singer', `Sung by ${now.singer}`);
@@ -143,7 +144,8 @@ function render() {
   $('blocked').hidden = !live || Boolean(fixing);
   const focus = document.activeElement?.dataset?.key;
   $('queue').replaceChildren(...queue.map((item, i) => el('li', {},
-    el('div', { title: [item.title, item.artist, item.singer].filter(Boolean).join(', ') }, el('b', {}, item.title),
+    sleeve(item),
+    el('div', { className: 'words', title: [item.title, item.artist, item.singer].filter(Boolean).join(', ') }, el('b', {}, item.title),
       item.artist && !editing ? el('span', {}, item.artist) : null,
       el('small', {}, item.blocked ? `${item.singer}, picking another video` : editing && item.artist ? `${item.singer} · ${item.artist}` : item.singer)),
     editing ? el('div', { className: 'moves' },
@@ -182,7 +184,12 @@ $('play-next').onclick = () => {
   started = true;
   start(song);
 };
+$('n-art').onerror = () => $('n-art').classList.add('none');
 $('hold').onclick = () => { held = !held; count = null; render(); };
+
+/** The address changes with the song, so a new pick never shows the old cover. */
+const coverOf = (song) => `/api/cover/${host.code}/${song.id}?v=${song.videoId}`;
+const sleeve = (song) => el('img', { className: 'art', src: coverOf(song), alt: '', onerror: (event) => event.target.classList.add('none') });
 
 /** Between songs: counts down for the next singer, and starts over if someone else is next. */
 function countdown(next) {
@@ -306,9 +313,28 @@ $('create').addEventListener('submit', async (event) => {
     host = await api('rooms', { body: { name: $('party-name').value } });
     store.set('pp-host', host);
     await open();
+    celebrate($('party-name').value.trim());
   } catch (error) { say(error.message); }
   $('open').disabled = false;
 });
+
+/** A short opener over the party screen. A click or a key skips it. */
+function celebrate(name) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const bars = el('div', {}, ...Array.from({ length: 28 }, (_, i) => {
+    const bar = el('i');
+    bar.style.setProperty('--top', (0.35 + 0.6 * Math.abs(Math.sin(i * 1.7))).toFixed(2));
+    bar.style.animationDelay = `${(0.3 + (i % 7) * 0.06).toFixed(2)}s`;
+    return bar;
+  }));
+  // Its own address, so the logo plays from the beginning.
+  const intro = el('div', { id: 'intro' }, bars, el('img', { src: `/logo.svg?${Date.now()}`, alt: '' }), name ? el('p', {}, name) : null);
+  const done = () => { clearTimeout(timer); removeEventListener('keydown', done); intro.remove(); };
+  const timer = setTimeout(done, 3700);
+  intro.onclick = done;
+  addEventListener('keydown', done);
+  document.body.append(intro);
+}
 
 async function open() {
   const info = await api(`rooms/${host.code}/host`, { token: host.hostToken });

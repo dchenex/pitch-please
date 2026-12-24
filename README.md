@@ -50,3 +50,8 @@ first, which don't count toward that limit, and remembers every search for a day
 
 `npm test` runs the tests. They need no key and no internet. There is no build step:
 `lib/` is the server and `public/` is what browsers load.
+
+## Album covers
+
+Covers come from Apple's iTunes Search, which is free and needs no key. The server sends only the song
+and artist. When there is no sure match, the YouTube thumbnail is shown instead.
