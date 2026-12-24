@@ -122,6 +122,8 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 .sung .songs { padding: 0; }
 .remote .sung { padding: 0; }
 .guest .songs li > button { flex: none; width: 44px; min-height: 44px; padding: 0; background: var(--quiet); }
+.rule { font-size: 14px; }
+:is(.bar, .foot) .rule { font-size: 15px; text-align: center; }
 .place h1 { font-size: 44px; }
 .songs { list-style: none; margin: 0; padding: 4px 20px; }
 .songs li { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--hair); }

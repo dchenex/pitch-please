@@ -20,7 +20,8 @@
     <label>What should we call you on stage?<input id="name" maxlength="18" autocomplete="given-name" placeholder="Your name"></label>
     <p class="bad" role="alert" id="join-bad" hidden></p>
     <button class="main">Find a song</button>
-    <p style="font-size:14px">No app and no account needed.</p>
+    <p id="rule" class="rule"></p>
+    <p class="rule">No app and no account needed.</p>
   </form>
   <form id="enter" class="pad grow" hidden>
     <p id="over" style="font-size:20px;font-weight:700" hidden>That party has ended. Thanks for singing!</p>
@@ -57,7 +58,7 @@
     </details>
     <label>Singing with someone?<input id="partner" maxlength="18" autocomplete="off" placeholder="Their name (optional)"></label>
     <p class="bad" role="alert" id="confirm-bad" hidden></p>
-    <div class="foot"><button class="main" id="submit">Get in line</button></div>
+    <div class="foot"><p id="c-rule" class="rule" role="status" hidden></p><button class="main" id="submit">Get in line</button></div>
   </div>
 </section>
 
@@ -66,7 +67,7 @@
   <div class="place pad" style="gap:4px"><p id="l-singer" style="font-size:18px;font-weight:700"></p><h1 id="l-place"></h1><p id="l-song" style="font-size:17px;margin-top:6px"></p></div>
   <ol class="songs" id="l-list"></ol>
   <details class="sung" id="sung" hidden><summary id="sung-count"></summary><ol class="songs" id="history"></ol></details>
-  <div class="pad bar push"><button class="main" id="l-add">Add another song</button></div>
+  <div class="pad bar push"><p id="l-rule" class="rule" role="status"></p><button class="main" id="l-add">Add another song</button></div>
 </section>
 
 </main>

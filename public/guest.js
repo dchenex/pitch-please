@@ -28,6 +28,7 @@ let featured = []; // songs from the first one
 
 const mine = () => room.queue.filter((entry) => entry.guestId === me.id);
 const call = (action, body = {}) => api(`rooms/${code}/${action}`, { token: me.token, body });
+const count = (n) => `${n} ${n === 1 ? 'song' : 'songs'}`;
 const label = (song) => [song.title, song.artist].filter(Boolean).join(', ');
 
 function say(message) {
@@ -76,6 +77,7 @@ function render() {
   if (!me) {
     $('where').textContent = `You're at ${room.name || 'the party'}. Room ${room.code}.`;
     $('join').hidden = false;
+    $('rule').textContent = `You can have ${count(room.maxWaiting)} in line at a time.`;
     $('welcome-top').hidden = false;
     return show('welcome');
   }
@@ -105,8 +107,13 @@ function render() {
   const swap = songs.find((song) => song.id === swapping);
   problem($('find-note'), swap && `"${swap.title}" won't play at this party. Pick another and you'll keep your spot.`);
   $('submit').textContent = swap ? 'Use this song' : 'Get in line';
-  $('l-add').hidden = !refused && later.length >= room.maxWaiting;
-  $('l-add').textContent = refused ? 'Pick another video' : songs.length || singing ? 'Add another song' : 'Add a song';
+  const full = !refused && later.length >= room.maxWaiting; // still free to look around, but not to add
+  const limit = `You have ${count(later.length)} in line, which is the limit. You can add another after you sing.`;
+  $('submit').hidden = full;
+  problem($('c-rule'), full && limit);
+  $('l-rule').textContent = full ? limit
+    : later.length ? `You have ${later.length} of ${count(room.maxWaiting)} in line.` : `You can have ${count(room.maxWaiting)} in line at a time.`;
+  $('l-add').textContent = refused ? 'Pick another video' : full ? 'Browse songs' : songs.length || singing ? 'Add another song' : 'Add a song';
   if (entry || singing) watching = false;
 
   if (picking === 'confirm') return show('confirm');
