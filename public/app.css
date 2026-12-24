@@ -228,11 +228,6 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 .guest input:focus { outline: 0; background: linear-gradient(#262626, #262626) padding-box, var(--logo) border-box; }
 .guest .main.chosen { background: var(--logo) border-box; color: #111; opacity: 1; }
 .guest #spot.yours { color: inherit; border: 2px solid transparent; background: linear-gradient(#262626, #262626) padding-box, var(--logo) border-box; }
-/* The song on its way from the confirm page to the line. */
-.flying { position: fixed; z-index: 6; display: flex; align-items: center; gap: 16px; margin: -14px; padding: 12px; border: 2px solid transparent; border-radius: 20px; transform-origin: 14px 14px; pointer-events: none;
-  background: linear-gradient(#262626, #262626) padding-box, var(--logo) border-box; box-shadow: 0 14px 40px rgb(0 0 0 / .6); }
-.flying .art { width: 88px; border-radius: 10px; }
-.spark { position: fixed; z-index: 6; width: 8px; height: 8px; margin: -4px; border-radius: 50%; pointer-events: none; }
 /* Every row has the same box, so a border around one moves nothing. */
 #l-list { display: grid; gap: 6px; }
 #l-list li { margin: 0 -14px; padding: 12px; border: 2px solid transparent; border-radius: 16px; }
@@ -280,7 +275,7 @@ body { --logo: linear-gradient(95deg, #FF4F9A, #FFB03A); }
   button, .button { transition: background-color .2s, opacity .2s, transform .15s; }
   button:not(:disabled):active, .button:active { transform: scale(.95); }
   .guest .main.chosen { animation: flicker .44s linear; }
-  .guest .songs .fresh { animation: blink .44s linear .75s 2; } /* no filter: Safari can lose the border after one */
+  .guest .songs .fresh { animation: settle .45s ease-out, glow 1.4s ease-out .15s backwards; }
   .controls #end { animation: grow .32s cubic-bezier(.2, .8, .2, 1); }
   .asking { animation: nudge .28s ease-out; }
   /* These play whenever something goes from hidden to shown. */
@@ -307,7 +302,8 @@ body { --logo: linear-gradient(95deg, #FF4F9A, #FFB03A); }
 @keyframes slide { from { opacity: 0; transform: translateX(var(--from, 28px)); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes flicker { 0%, 49% { filter: none; } 50%, 99% { filter: grayscale(1) brightness(.55); } }
-@keyframes blink { 50%, 99% { opacity: .3; } 49%, 100% { opacity: 1; } }
+@keyframes settle { from { opacity: 0; } }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent; } 35% { box-shadow: -5px 0 22px -4px rgb(255 79 154 / .55), 5px 0 22px -4px rgb(255 176 58 / .55); } }
 @keyframes grow { from { width: 0; margin-left: -6px; opacity: 0; } }
 @keyframes nudge { 40% { transform: scale(1.06); } }
 .guest main { overflow-x: clip; }
