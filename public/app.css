@@ -144,11 +144,12 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
 #finish.asking { background: #C62828; }
 .controls #toggle:hover { background: rgb(255 255 255 / .14); }
 #side { display: flex; flex-direction: column; gap: 20px; }
-#scan { margin-top: auto; display: flex; align-items: center; gap: 14px; }
+#scan { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 #scan img { display: block; width: 92px; flex: none; aspect-ratio: 1; border-radius: 8px; }
 #scan span { display: block; font-size: 20px; font-weight: 600; line-height: 1.2; }
-#scan b { display: block; font-size: 28px; font-weight: 600; letter-spacing: .08em; line-height: 1.15; }
-#scan small { display: block; font-size: 14px; }
+#scan #room-code { display: block; font-size: 28px; font-weight: 600; letter-spacing: .08em; line-height: 1.15; }
+#scan small { flex: 0 0 100%; font-size: 13px; white-space: nowrap; }
+#address { font-weight: 600; }
 #manage { display: flex; gap: 8px; }
 #manage button { flex: 1; }
 .danger { background: #C62828; color: #fff; }
@@ -173,5 +174,12 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
   /* Between songs the panel may grow, so the start button is never cut off. */
   #screen:has(#panel:not([hidden]), #fix:not([hidden])) { aspect-ratio: auto; }
   #panel, #fix { position: relative; min-height: 56vw; padding: 24px; }
+}
+/* Short windows: keep five songs in view. */
+@media (min-width: 901px) and (max-height: 680px) {
+  #side, #party.editing #side { gap: 8px; }
+  .host .songs { margin-top: -6px; }
+  .host .songs li { padding: 3px 0; }
+  #scan img { width: 76px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
