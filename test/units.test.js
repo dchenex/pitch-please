@@ -359,7 +359,7 @@ test('playlists leave out channels and videos that cannot be embedded', async ()
 });
 
 test("shows each channel's longest playlist, however far down YouTube lists it, and reads past the first 50 songs", async () => {
-  const sizes = { short: 6, blocked: 150, long: 120, middle: 30 };
+  const sizes = { short: 6, blocked: 150, big: 250, long: 700, middle: 30 };
   const names = Object.keys(sizes);
   const page = (all, q) => ({ items: all.slice(+(q.pageToken ?? 0), +(q.pageToken ?? 0) + 50), ...(all.length > +(q.pageToken ?? 0) + 50 ? { nextPageToken: String(+(q.pageToken ?? 0) + 50) } : {}) });
   const youtube = new YouTube({ key: 'k' });
@@ -372,8 +372,8 @@ test("shows each channel's longest playlist, however far down YouTube lists it, 
     return { items: ids.map((id) => ({ id, snippet: { title: `Band - Song ${id}` }, status: { embeddable: !id.startsWith('1') || id.endsWith('00') }, contentDetails: { duration: 'PT3M' } })) };
   };
   const library = new Library({ youtube, channels: ['c'] });
-  assert.deepEqual((await library.playlists({})).map((list) => [list.title, list.count]), [['long', 120]]); // the blocked one has only 2 that play
-  assert.equal((await library.playlist('long', {})).length, 120);
+  assert.deepEqual((await library.playlists({})).map((list) => [list.title, list.count]), [['long', 200]]); // the blocked one has only 2 that play
+  assert.equal((await library.playlist('long', {})).length, 200);
 });
 
 test('songs already in the playlists cost no search, until someone asks for more', async () => {

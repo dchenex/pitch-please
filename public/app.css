@@ -70,6 +70,12 @@ label { font-weight: 500; display: grid; gap: 6px; }
 .cover b { font-size: 24px; }
 .cover span { font-size: 18px; }
 #results h2.small { font-size: 19px; }
+.strip { display: flex; gap: 14px; margin: -8px -20px 0; padding: 8px 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 20px; scrollbar-width: none; }
+.strip::-webkit-scrollbar { display: none; }
+#results .strip .cover { flex: 0 0 calc(50% - 27px); margin: 0; align-self: start; scroll-snap-align: start; }
+.strip .cover img { border-radius: 12px; margin-bottom: 8px; }
+.strip .cover b { font-size: 17px; }
+.strip .cover span { font-size: 14px; }
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
 #results .tile { align-self: start; }
 .tile img { width: 100%; border-radius: 12px; margin-bottom: 8px; }
