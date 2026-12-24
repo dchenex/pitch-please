@@ -101,7 +101,7 @@ export const loadYouTube = () => (youtube ??= new Promise((resolve, reject) => {
 }));
 
 /* Motion. Nothing moves for people who ask their device for less of it. */
-export const still = matchMedia('(prefers-reduced-motion: reduce)');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 const EASE = 'cubic-bezier(.2, .8, .2, 1)';
 
 /** Fades something in where it stands, for text and pictures that change in place. */
