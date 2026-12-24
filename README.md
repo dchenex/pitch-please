@@ -16,6 +16,9 @@ npm start
    `localhost` here, because YouTube may refuse to play on a numbered address.
 2. Guests join the same Wi-Fi and scan the code on the screen.
 
+To try it without adding songs by hand, run `npm run demo` instead of `npm start`. It puts five songs
+in line whenever you open or refresh the host screen with an empty line.
+
 If phones can't connect, allow Node.js through the computer's firewall, and check
 that the Wi-Fi isn't a guest network that keeps devices apart.
 
@@ -59,4 +62,4 @@ On the big screen, press **Edit**, then **Use my phone**, and scan the code with
 ## Album covers
 
 Covers come from Apple's iTunes Search, which is free and needs no key. The server sends only the song
-and artist. When there is no sure match, the YouTube thumbnail is shown instead.
+and artist. When there is no sure match, the YouTube thumbnail is shown instead. The big screen takes its color from the same picture.

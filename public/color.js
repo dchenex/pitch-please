@@ -4,15 +4,21 @@ const luminance = (rgb) => {
 };
 export const contrastWithWhite = (rgb) => 1.05 / (luminance(rgb) + 0.05);
 
-/** The average color of RGBA pixel data. */
+/** The average color of RGBA pixel data. Colorful pixels count most, so a cover's black or white background doesn't wash it out. */
 export function average(data) {
   const sum = [0, 0, 0];
-  for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) sum[c] += data[i + c];
-  return sum.map((total) => total / (data.length / 4));
+  let all = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const rgb = [data[i], data[i + 1], data[i + 2]];
+    const weight = .03 + ((Math.max(...rgb) - Math.min(...rgb)) / 255) ** 2;
+    all += weight;
+    for (let c = 0; c < 3; c++) sum[c] += rgb[c] * weight;
+  }
+  return sum.map((total) => total / all);
 }
 
 /**
- * The page is a tad darker than the video's average color. A bright video is
+ * The page is a tad darker than the cover's color. A bright one is
  * darkened further, only as far as white text needs to stay readable.
  */
 export function shades(rgb) {
@@ -22,18 +28,19 @@ export function shades(rgb) {
 }
 
 const known = new Map();
-/** The colors for one video, read from its thumbnail. Null when it can't be read. */
-export function videoShades(videoId) {
-  if (!known.has(videoId)) {
-    known.set(videoId, (async () => {
+/** The colors for a song, read from its album cover. Null when it can't be read, or is nearly black. */
+export function pictureShades(address) {
+  if (!known.has(address)) {
+    known.set(address, (async () => {
       const image = new Image();
-      image.src = `/api/thumb/${videoId}`;
+      image.src = address;
       await image.decode();
-      const canvas = Object.assign(document.createElement('canvas'), { width: 32, height: 18 });
+      const canvas = Object.assign(document.createElement('canvas'), { width: 32, height: 32 });
       const context = canvas.getContext('2d', { willReadFrequently: true });
-      context.drawImage(image, 0, 0, 32, 18);
-      return shades(average(context.getImageData(0, 0, 32, 18).data));
-    })().catch(() => { known.delete(videoId); return null; }));
+      context.drawImage(image, 0, 0, 32, 32);
+      const color = average(context.getImageData(0, 0, 32, 32).data);
+      return Math.max(...color) < 45 ? null : shades(color);
+    })().catch(() => { known.delete(address); return null; }));
   }
-  return known.get(videoId);
+  return known.get(address);
 }

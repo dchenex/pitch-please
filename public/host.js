@@ -1,5 +1,5 @@
 import { $, api, appear, confirmed, el, follow, glide, ICONS, iconButton, coverFor, latestOf, loadYouTube, pause, pop, store } from './common.js';
-import { videoShades } from './color.js';
+import { pictureShades } from './color.js';
 
 let host = store.get('pp-host');
 let room = null;
@@ -89,11 +89,11 @@ function stop() {
 
 let colorFor = null;
 async function paint(song) {
-  const videoId = song?.videoId ?? null;
-  if (videoId === colorFor) return;
-  colorFor = videoId;
-  const colors = videoId ? await videoShades(videoId) : null;
-  if (colorFor !== videoId) return;
+  const picture = song ? coverOf(song) : null;
+  if (picture === colorFor) return;
+  colorFor = picture;
+  const colors = picture ? await pictureShades(picture) : null;
+  if (colorFor !== picture) return;
   const set = (name, rgb) => (rgb ? document.body.style.setProperty(name, `rgb(${rgb.join(' ')})`) : document.body.style.removeProperty(name));
   set('--page', colors?.page);
   set('--panel', colors?.panel);
@@ -191,6 +191,7 @@ $('play-next').onclick = () => {
   const song = room.now ?? room.queue.find((item) => item.id === room.nextId);
   if (!song) return;
   started = true;
+  try { audio ??= new AudioContext(); quiet(audio.resume()); } catch { /* no beeps, then */ } // sound needs a click first
   start(song);
   report();
 };
@@ -201,6 +202,21 @@ $('hold').onclick = () => hold(!held);
 const coverOf = (song) => coverFor(host.code, song);
 const sleeve = (song) => el('img', { className: 'art', src: coverOf(song), alt: '', onerror: (event) => event.target.classList.add('none') });
 
+let audio;
+/** A short, soft beep for the last seconds of the countdown. */
+function beep(pitch) {
+  if (audio?.state !== 'running') return;
+  const at = audio.currentTime;
+  const tone = new OscillatorNode(audio, { frequency: pitch });
+  const volume = new GainNode(audio, { gain: 0 });
+  volume.gain.linearRampToValueAtTime(.18, at + .01);
+  volume.gain.setValueAtTime(.18, at + .09);
+  volume.gain.linearRampToValueAtTime(0, at + .16);
+  tone.connect(volume).connect(audio.destination);
+  tone.start(at);
+  tone.stop(at + .17);
+}
+
 /** Between songs: counts down for the next singer, and starts over if someone else is next. */
 function countdown(next) {
   if (!started || held || pending || room.now || !next) count = null;
@@ -208,7 +224,11 @@ function countdown(next) {
   $('p-count').hidden = !count;
   if (count) {
     const words = `Starts in ${Math.max(1, Math.ceil((count.until - Date.now()) / 1000))}`;
-    if ($('p-count').textContent !== words) pop($('p-count'));
+    if ($('p-count').textContent !== words) {
+      pop($('p-count'));
+      const left = Number(words.match(/\d+/)[0]);
+      if (left <= 3) beep(left === 1 ? 1175 : 784);
+    }
     $('p-count').textContent = words;
   }
   $('hold').hidden = !started || Boolean(room.now) || !next;

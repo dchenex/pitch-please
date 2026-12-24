@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import test, { after, before } from 'node:test';
 import { createApp } from '../lib/app.js';
+import { Covers } from '../lib/covers.js';
 import { Library } from '../lib/library.js';
 import { Rooms } from '../lib/rooms.js';
 import { YouTube } from '../lib/youtube.js';
@@ -10,7 +11,7 @@ import { fakeYouTube } from './fake-youtube.js';
 let server, base;
 before(async () => {
   const youtube = new YouTube({ key: 'k', fetch: fakeYouTube().fetch });
-  server = createApp({ rooms: new Rooms(), youtube, library: new Library({ youtube, channels: ['good'] }) });
+  server = createApp({ rooms: new Rooms(), youtube, library: new Library({ youtube, channels: ['good'] }), covers: new Covers({ fetch: async () => { throw new Error('offline'); } }) });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   base = `http://127.0.0.1:${server.address().port}`;
@@ -54,7 +55,7 @@ test('refuses strangers, bad codes, other sites and huge requests', async () => 
 
 test('serves the pages, a QR code, and what the YouTube player needs', async () => {
   const { data: host } = await call('/api/rooms', { body: {} });
-  for (const path of ['/', '/host', `/${host.code}`, '/app.css', '/guest.js', '/host.js', '/common.js', '/color.js', '/icon.svg', '/logo.svg', '/mark.svg', '/remote', '/remote.js']) assert.equal((await call(path)).status, 200, path);
+  for (const path of ['/', '/host', `/${host.code}`, '/app.css', '/guest.js', '/host.js', '/common.js', '/color.js', '/icon.svg', '/logo.svg', '/mark.svg', '/remote', '/remote.js', '/player', '/player.js', '/api/player']) assert.equal((await call(path)).status, 200, path);
   const { response } = await call('/host');
   assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   assert.match((await call(`/api/rooms/${host.code}/qr.svg`)).response.headers.get('content-type'), /svg/);

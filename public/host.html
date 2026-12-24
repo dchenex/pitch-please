@@ -20,6 +20,7 @@
 
 <main id="party" hidden>
   <div id="left">
+    <div id="frame">
     <div id="screen">
       <div id="video"></div>
       <div id="panel">
@@ -32,8 +33,9 @@
         <div class="choices"><button class="main" id="play-next">Start the song</button><button class="line" id="hold" hidden>Wait</button></div>
       </div>
     </div>
+    <div id="progress" aria-hidden="true"><i id="played"></i></div>
+    </div>
     <div id="now" hidden>
-      <div id="progress" aria-hidden="true"><i id="played"></i></div>
       <div class="playing"><img id="n-art" class="art" alt=""><div><p id="n-title" class="show"></p><p id="n-artist"></p><p id="n-singer"></p></div></div>
       <div class="controls" id="controls">
         <button id="toggle" aria-label="Pause"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path id="toggle-icon" d="M6 4H10V20H6ZM14 4H18V20H14Z"/></svg></button>
