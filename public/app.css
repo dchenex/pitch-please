@@ -139,7 +139,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 #party.editing .songs .words { flex: 1 1 0; }
 /* The video's full size, worked out here so the song below it stays put while the video shrinks. */
 #left { --room: calc(100vw - 64px - clamp(220px, 14vw, 280px)); --full: min(var(--room), max(420px, (100dvh - 168px) * 16 / 9)); --lead: calc((var(--room) - var(--full)) / 2);
-  margin-left: var(--lead); width: min(100% - var(--lead), var(--full)); display: grid; grid-template-rows: calc(var(--full) * 9 / 16) auto; align-content: start; gap: 14px; }
+  margin-left: var(--lead); width: min(100% - var(--lead), var(--full)); display: grid; container-type: inline-size; grid-template-columns: minmax(0, 1fr); grid-template-rows: calc(var(--full) * 9 / 16) auto; align-content: start; gap: 14px; }
 #screen { align-self: start; position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
 #video { position: absolute; inset: 0; }
 #video iframe { display: block; width: 100%; height: 100%; border: 0; }
@@ -157,7 +157,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 #now > .playing { flex: 1 1 320px; min-width: 0; display: flex; align-items: flex-start; gap: 18px; }
 .art { flex: none; width: 48px; aspect-ratio: 1; border-radius: 6px; object-fit: cover; background: rgb(255 255 255 / .12); }
 .art.none { content-visibility: hidden; }
-#progress { position: absolute; inset: 0 0 auto; height: 5px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / .16); }
+#progress { position: absolute; inset: 0 auto auto 0; width: 100%; height: 5px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / .16); }
 #played { display: block; height: 100%; background: linear-gradient(95deg, #FF4F9A, #FFB03A); transform: scaleX(0); transform-origin: left; transition: transform .25s linear; }
 #n-art { width: 96px; border-radius: 10px; }
 #n-title { font-size: clamp(28px, 2.7vw, 44px); font-weight: 600; line-height: 1.1; padding-bottom: .14em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -169,7 +169,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 .controls button { width: 60px; min-height: 60px; padding: 0; border-radius: 50%; }
 #finish { background: #FFB870; color: #111; }
 .controls { flex: none; margin-left: auto; }
-.controls #finish, .controls #end { width: 164px; padding: 0 12px; border-radius: 30px; white-space: nowrap; }
+.controls #finish, .controls #end { width: 124px; padding: 0; font-size: 16px; border-radius: 30px; white-space: nowrap; }
 .controls #toggle:hover { background: rgb(255 255 255 / .14); }
 #side { display: flex; flex-direction: column; gap: 20px; }
 #scan { margin-top: auto; text-align: right; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
@@ -224,20 +224,26 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 /* Phones are black and white. The logo's colors mean one thing: this is yours. */
 .guest { --logo: linear-gradient(95deg, #FF4F9A, #FFB03A); caret-color: #FF8A5C; }
 .guest :focus-visible { outline-color: #FF8A5C; }
-.guest #spot.yours, .guest #submit.chosen { background: var(--logo); color: #111; }
-.guest .songs .yours { margin: 6px -12px; padding: 13px 12px; border: 0; border-radius: 16px; background: var(--logo); color: #111; }
-#submit.chosen { opacity: 1; }
-.guest .songs .yours em { color: inherit; }
-.guest .songs .yours :is(button, .line) { background: rgb(0 0 0 / .14); color: inherit; }
+.guest .main.chosen { background: var(--logo); color: #111; opacity: 1; }
+.guest #spot.yours { color: inherit; border: 2px solid transparent; background: linear-gradient(#262626, #262626) padding-box, var(--logo) border-box; }
+.guest .songs .yours { margin: 6px -12px; padding: 13px 12px; border: 2px solid transparent; border-radius: 16px; background: linear-gradient(var(--paper), var(--paper)) padding-box, var(--logo) border-box; }
 #results button:active { outline: 3px solid #FF7C68; outline-offset: 3px; border-radius: 12px; }
 .guest .songs .art { align-self: flex-start; }
 .guest .songs .words { min-width: 0; }
 .to-host { display: block; max-width: 520px; margin: auto; padding: 14px 20px 0; color: inherit; font-weight: 600; text-align: right; }
 
-@media (min-width: 901px) { #now { flex-wrap: nowrap; } }
+@media (min-width: 901px) {
+  #progress { width: 100cqw; }
+  /* While editing, the bar under the video keeps its width and reaches into the free space before "Join now",
+     so End the party fits there and Skip song hardly moves. */
+  #now { flex-wrap: nowrap; z-index: 1; width: var(--full); transition: width .32s cubic-bezier(.2, .8, .2, 1); }
+  #party.editing #now { width: min(var(--full) + 130px, 100vw - var(--lead) - 246px); }
+  /* The host's code is wider than "Join now", so the button steps aside while it shows. */
+  #party:has(#pair:not([hidden])) #end { visibility: hidden; }
+}
 @media (max-width: 900px) {
   #party, #party.editing { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; }
-  #left { margin-left: 0; width: 100%; grid-template-rows: auto auto; }
+  #left { container-type: normal; margin-left: 0; width: 100%; grid-template-rows: auto auto; }
   .host .songs { flex: none; overflow: visible; }
   /* Between songs the panel may grow, so the start button is never cut off. */
   #screen:has(#panel:not([hidden])) { aspect-ratio: auto; }
@@ -255,14 +261,23 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 @media (prefers-reduced-motion: no-preference) {
   button, .button { transition: background-color .2s, opacity .2s, transform .15s; }
   button:not(:disabled):active, .button:active { transform: scale(.95); }
-  #submit.chosen { animation: flicker .44s linear; }
+  .guest .main.chosen { animation: flicker .44s linear; }
   .guest .songs .fresh { animation: flicker .44s linear .25s 2; }
+  .controls #end { animation: grow .32s cubic-bezier(.2, .8, .2, 1); }
   .asking { animation: nudge .28s ease-out; }
   /* These play whenever something goes from hidden to shown. */
-  #end, #phone, #undo, #pair, #scan, #hold, #live, #between, #hint, #spot, #c-art, #confirm [open] > div, .sung[open] > .songs,
-  .guest section, #start { animation: appear .28s cubic-bezier(.2, .8, .2, 1); }
+  #phone, #undo, #pair, #scan, #hold, #live, #between, #hint, #spot, #c-art, #confirm [open] > div, .sung[open] > .songs,
+  #start, .remote section, .bad, #p-note, #c-note, #find-note, #over, #where, #results .arrive { animation: appear .28s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .guest:not(.remote) section { animation: slide .3s cubic-bezier(.2, .8, .2, 1); }
+  #panel, #clear, #to-host { animation: fade .35s ease-out; }
+  #undo { transition: opacity .16s, display .16s allow-discrete; }
+  #undo[hidden] { opacity: 0; }
+  details { interpolate-size: allow-keywords; }
+  details::details-content { height: 0; overflow: clip; transition: height .28s cubic-bezier(.2, .8, .2, 1), content-visibility .28s allow-discrete; }
+  details[open]::details-content { height: auto; }
   #party.editing .moves { transition: opacity .28s; }
   #party.editing.closing :is(.moves, #end, #phone, #undo, #pair) { opacity: 0; transition: opacity .14s; }
+  #party.editing.closing .controls #end { width: 0; margin-left: -6px; overflow: hidden; transition: width .14s, margin .14s, opacity .14s; }
   .toast { transition: opacity .25s, transform .25s, display .25s allow-discrete; }
   .toast[hidden] { opacity: 0; transform: translateY(12px); }
   @starting-style {
@@ -271,6 +286,10 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
   }
 }
 @keyframes appear { from { opacity: 0; transform: translateY(8px); } }
+@keyframes slide { from { opacity: 0; transform: translateX(var(--from, 28px)); } }
+@keyframes fade { from { opacity: 0; } }
 @keyframes flicker { 0%, 49% { filter: none; } 50%, 99% { filter: grayscale(1) brightness(.55); } }
+@keyframes grow { from { width: 0; margin-left: -6px; opacity: 0; } }
 @keyframes nudge { 40% { transform: scale(1.06); } }
+.guest main { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

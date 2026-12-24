@@ -1,4 +1,4 @@
-import { $, api, appear, confirmed, el, follow, glide, ICONS, iconButton, latestOf, loadYouTube, store } from './common.js';
+import { $, api, appear, confirmed, el, follow, glide, ICONS, iconButton, coverFor, latestOf, loadYouTube, pause, pop, store } from './common.js';
 import { videoShades } from './color.js';
 
 let host = store.get('pp-host');
@@ -23,6 +23,13 @@ let starting = Promise.resolve(); // settles once the server knows which song is
 const send = (action, extra = {}) => api(`rooms/${host.code}/host`, { token: host.hostToken, body: { action, ...extra } })
   .then((view) => { room = latestOf(room, view); render(); }, (error) => { say(error.message); throw error; });
 const quiet = (promise) => promise.catch(() => {});
+/** For news only this window has, such as a song ending: keeps at it until the server knows. */
+async function insist(action, id) {
+  while (room?.now?.id === id) {
+    try { await send(action, { id }); return; } catch (error) { if (error.status && error.status < 500) return; }
+    await pause(3000);
+  }
+}
 
 function say(message, ms = 7000) {
   $('toast').textContent = message;
@@ -59,7 +66,7 @@ async function load(song) {
       onStateChange: ({ data }) => {
         const now = room?.now;
         if (!now || now.id !== playingId) return;
-        if (data === YT.PlayerState.ENDED) quiet(send('finish', { id: now.id }));
+        if (data === YT.PlayerState.ENDED) insist('finish', now.id);
         else if (data === YT.PlayerState.PLAYING && !room.playing) quiet(send('play', { id: now.id }));
         else if (data === YT.PlayerState.PAUSED && room.playing) quiet(send('pause', { id: now.id }));
       },
@@ -67,7 +74,7 @@ async function load(song) {
         if (data === 153) return say(`YouTube won't play on this address. Open http://localhost:${location.port || 80}/host on this computer instead.`, 60000);
         const failed = playingId;
         await starting; // YouTube can refuse a video before the server has answered
-        if (failed && room?.now?.id === failed && failed === playingId) quiet(send('blocked', { id: playingId }));
+        if (failed && room?.now?.id === failed && failed === playingId) insist('blocked', playingId);
       }
     }
   });
@@ -126,6 +133,7 @@ function render() {
     text('n-title', now.title);
     text('n-artist', now.artist);
     text('n-singer', `Sung by ${now.singer}`);
+    if ($('toggle').ariaLabel !== (room.playing ? 'Pause' : 'Play')) pop($('toggle').firstElementChild);
     $('toggle').setAttribute('aria-label', room.playing ? 'Pause' : 'Play');
     $('toggle-icon').setAttribute('d', room.playing ? 'M6 4H10V20H6ZM14 4H18V20H14Z' : 'M6 3L21 12L6 21Z');
   }
@@ -190,8 +198,7 @@ $('n-art').onerror = () => $('n-art').classList.add('none');
 const hold = (on) => { held = on; count = null; render(); report(); };
 $('hold').onclick = () => hold(!held);
 
-/** The address changes with the song, so a new pick never shows the old cover. */
-const coverOf = (song) => `/api/cover/${host.code}/${song.id}?v=${song.videoId}`;
+const coverOf = (song) => coverFor(host.code, song);
 const sleeve = (song) => el('img', { className: 'art', src: coverOf(song), alt: '', onerror: (event) => event.target.classList.add('none') });
 
 /** Between songs: counts down for the next singer, and starts over if someone else is next. */
@@ -199,7 +206,11 @@ function countdown(next) {
   if (!started || held || pending || room.now || !next) count = null;
   else if (count?.id !== next.id) count = { id: next.id, until: Date.now() + COUNTDOWN * 1000 };
   $('p-count').hidden = !count;
-  if (count) $('p-count').textContent = `Starts in ${Math.max(1, Math.ceil((count.until - Date.now()) / 1000))}`;
+  if (count) {
+    const words = `Starts in ${Math.max(1, Math.ceil((count.until - Date.now()) / 1000))}`;
+    if ($('p-count').textContent !== words) pop($('p-count'));
+    $('p-count').textContent = words;
+  }
   $('hold').hidden = !started || Boolean(room.now) || !next;
   $('hold').textContent = held ? 'Resume countdown' : 'Wait';
 }
@@ -224,8 +235,25 @@ $('toggle').onclick = () => { if (playerReady) room.playing ? player.pauseVideo(
 
 let cueSeen;
 let heard = false; // the first news may carry an old request, which must not be repeated after a refresh
+// Kept for this tab, so a refresh is known to be the same window.
+const screen = sessionStorage.getItem('pp-screen') ?? Math.random().toString(36).slice(2);
+sessionStorage.setItem('pp-screen', screen);
+let claiming = 0; // reports on their way
 function report() {
-  if (room?.screen?.started !== started || room?.screen?.held !== held) quiet(send('screen', { started, held }));
+  const known = room?.screen;
+  if (known?.id === screen && known.started === started && known.held === held) return;
+  claiming++;
+  quiet(send('screen', { screen, started, held }).finally(() => { claiming--; }));
+}
+/** Songs play in one window. When someone starts them in another, this one stops. */
+function share() {
+  if (!started || claiming) return;
+  if (!room.screen?.started || room.screen.id === screen) return report();
+  started = false;
+  held = false;
+  stop();
+  render();
+  say('The party is now playing in another window.', 20000);
 }
 function hear(view) {
   const first = !heard;
@@ -234,11 +262,12 @@ function hear(view) {
   const cue = view.cue;
   room = latestOf(room, view);
   render();
-  if (first) report();
+  if (first) report(); else share();
   if (!first && cue?.id === cueSeen) return;
   cueSeen = cue?.id;
   if (first || !cue) return;
   if (cue.type === 'paired') { unpair(); return say('Your phone is connected.'); }
+  if (!started) return; // another window has the player
   if (cue.type === 'hold' || cue.type === 'resume') return hold(cue.type === 'hold');
   const live = room.now && room.now.id === playingId;
   if (cue.type === 'go') {
@@ -360,7 +389,7 @@ async function open() {
   if (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1') {
     say(`Songs may not play on this address. On the party computer, open http://localhost:${location.port || 80}/host instead.`, 20000);
   }
-  follow(host.code, hear, leave);
+  follow(host.code, hear, leave, `?screen=${screen}`);
 }
 
 /** Keeps trying after a dropped connection. Offering a new party here would lose the key to this one. */

@@ -1,4 +1,4 @@
-import { $, api, appear, el, follow, glide, ICONS, iconButton, latestOf, loadYouTube, store, sung } from './common.js';
+import { $, api, appear, coverFor, el, follow, glide, ICONS, iconButton, latestOf, loadYouTube, pause as wait, store, sung } from './common.js';
 
 const code = location.pathname.slice(1).toUpperCase();
 const key = `pp-guest-${code}`;
@@ -38,7 +38,11 @@ const problem = (node, message) => { node.textContent = message ?? ''; node.hidd
 
 function show(id) {
   for (const section of document.querySelectorAll('section')) section.hidden = section.id !== id;
-  if (shown !== id) scrollTo(0, 0);
+  if (shown !== id) {
+    scrollTo(0, 0);
+    const steps = ['welcome', 'find', 'confirm', 'line'];
+    $(id).style.setProperty('--from', steps.indexOf(id) < steps.indexOf(shown) ? '-28px' : '28px'); // back comes from the left
+  }
   shown = id;
   if (id === 'confirm') check(picked); else if (preview) endPreview();
 }
@@ -117,7 +121,14 @@ function waiting(song, tag) {
   row.dataset.id = song.id;
   return row;
 }
-const coverOf = (song) => `/api/cover/${code}/${song.id}?v=${song.videoId}`;
+const coverOf = (song) => coverFor(code, song);
+
+/** Flashes a button in the party's colors. Done when the flash is. */
+async function flash(button) {
+  button.classList.add('chosen');
+  await wait(440);
+  button.classList.remove('chosen');
+}
 
 /** Opens the song picker, to add a song or to replace the one with this id. */
 function pick(id = null) {
@@ -153,8 +164,11 @@ const more = () => el('button', { type: 'button', className: 'line wide', onclic
 const credit = () => el('p', { className: 'credit' }, 'Videos from YouTube');
 
 function fill(view, ...nodes) {
+  const fresh = $('results').dataset.view !== view || !$('results').childElementCount;
   $('results').dataset.view = view;
   $('results').replaceChildren(...nodes.flat().filter(Boolean));
+  // A new list arrives row by row. Results that only narrow while typing stay still.
+  if (fresh) [...$('results').children].slice(0, 9).forEach((node, i) => { node.style.animationDelay = `${i * 35}ms`; node.classList.add('arrive'); });
 }
 
 /** Search results: the best match large, the rest in a list. */
@@ -223,14 +237,21 @@ function check({ videoId }) {
   const slot = el('div');
   $('shot').style.backgroundImage = `url(https://i.ytimg.com/vi/${videoId}/hqdefault.jpg)`;
   $('shot').replaceChildren(slot);
+  $('submit').disabled = false;
   verdict('Press play to check the video.');
   loadYouTube().then((YT) => {
     if (preview !== mine) return;
+    const measure = () => { // YouTube tells the length once the video has loaded
+      const long = preview === mine && (mine.player?.getDuration?.() ?? 0) > 720;
+      if (long) { verdict('This one is longer than 12 minutes. Go back and pick a shorter one.'); $('submit').disabled = true; }
+      return long;
+    };
     mine.player = new YT.Player(slot, {
       width: '100%', height: '100%', videoId,
       playerVars: { playsinline: 1, rel: 0, origin: location.origin },
       events: {
-        onStateChange: ({ data }) => { if (preview === mine && data === YT.PlayerState.PLAYING) verdict("It plays. You're all set."); },
+        onReady: measure,
+        onStateChange: ({ data }) => { if (!measure() && preview === mine && data === YT.PlayerState.PLAYING) verdict("It plays. You're all set."); },
         // Only the errors that are about the video itself: gone, or not allowed outside YouTube.
         onError: ({ data }) => { if (preview === mine) verdict([2, 100, 101, 150].includes(data) ? "This one won't play. Go back and pick another." : null); }
       }
@@ -302,7 +323,9 @@ async function search(everywhere) {
     if (found.songs.length) list(found.songs, found.more && more()); else ideas('No karaoke video found. Try fewer words.');
   } catch (error) {
     if (error.status === 401) { me = null; store.drop(key); return render(); }
-    if (turn === latest) ideas(error.message);
+    if (turn !== latest) return;
+    if (everywhere === true) { say(error.message); return search(); } // back to the matches that were there
+    ideas(error.message);
   }
 }
 
@@ -310,7 +333,7 @@ $('join').addEventListener('submit', (event) => {
   event.preventDefault();
   problem($('join-bad'));
   tap(event.submitter ?? $('join').querySelector('button'), async () => {
-    me = await api(`rooms/${code}/join`, { body: { name: $('name').value } });
+    [me] = await Promise.all([api(`rooms/${code}/join`, { body: { name: $('name').value } }), flash($('join').querySelector('button'))]);
     store.set(key, me);
     ideas();
     loadShelves();
@@ -320,14 +343,14 @@ $('join').addEventListener('submit', (event) => {
 $('enter').addEventListener('submit', (event) => {
   event.preventDefault();
   const value = $('code').value.trim().toUpperCase();
-  if (/^[A-Z]{4}$/.test(value)) location.href = `/${value}`;
+  if (/^[A-Z]{4}$/.test(value)) flash($('enter').querySelector('button')).then(() => { location.href = `/${value}`; });
   else problem($('code-bad'), 'The code is four letters.');
 });
 $('search').addEventListener('submit', (event) => { event.preventDefault(); search(); });
 $('q').addEventListener('input', typed);
 $('clear').onclick = () => { $('q').value = ''; typed(); $('q').focus(); };
 for (const id of ['song', 'artist']) $(id).addEventListener('input', naming);
-$('l-add').onclick = () => pick();
+$('l-add').onclick = () => tap($('l-add'), () => flash($('l-add')).then(() => pick()));
 $('spot').onclick = () => { swapping = null; picking = null; watching = true; render(); };
 $('back').onclick = () => { picking = 'find'; render(); };
 $('swap').onclick = () => { [$('song').value, $('artist').value] = [$('artist').value, $('song').value]; naming(); };
@@ -335,12 +358,10 @@ $('submit').onclick = () => tap($('submit'), async () => {
   if (!$('song').value.trim()) throw new Error('Add the name of the song.');
   const had = new Set(mine().map((song) => song.id));
   adding = true;
-  $('submit').classList.add('chosen');
   const sent = call('song', { replace: swapping, videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
   // The button flickers in the party's colors before the line shows the song in the same ones.
-  const view = await Promise.all([sent, new Promise((resolve) => setTimeout(resolve, 440))]).then(([answer]) => answer).finally(() => {
+  const view = await Promise.all([sent, flash($('submit'))]).then(([answer]) => answer).finally(() => {
     adding = false;
-    $('submit').classList.remove('chosen');
   });
   fresh = view.queue.find((song) => song.guestId === me.id && !had.has(song.id))?.id ?? swapping;
   setTimeout(() => { fresh = null; }, 1300);
@@ -359,11 +380,15 @@ async function begin() {
     $('over').hidden = !new URLSearchParams(location.search).has('over');
     return;
   }
-  try {
-    room = await api(`rooms/${code}`);
-  } catch (error) {
-    $('enter').hidden = false;
-    return problem($('code-bad'), error.message);
+  while (!room) {
+    try { room = await api(`rooms/${code}`); } catch (error) {
+      if (error.status) {
+        $('enter').hidden = false;
+        return problem($('code-bad'), error.message);
+      }
+      say("Can't reach the party. Trying again…");
+      await wait(3000);
+    }
   }
   if (me) {
     try { me = { ...me, ...(await api(`rooms/${code}/me`, { token: me.token })) }; } catch (error) { if (error.status === 401) me = null; }

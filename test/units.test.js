@@ -341,3 +341,47 @@ test('picks the Wi-Fi address over a VPN', () => {
   assert.equal(wifiAddress({ lo0: ip('127.0.0.1', true), utun3: ip('10.8.0.2'), en0: ip('192.168.1.20') }), '192.168.1.20');
   assert.equal(wifiAddress({ lo0: ip('127.0.0.1', true) }), null);
 });
+
+test('one window plays the songs, and a watching window cannot take over by itself', () => {
+  const { rooms, code, host } = party();
+  const screen = (id, started) => host('screen', { screen: id, started, held: false });
+  screen('tv', true);
+  screen('laptop', false);
+  assert.equal(rooms.view(code).screen.id, 'tv');
+  screen('laptop', true);
+  assert.equal(rooms.view(code).screen.id, 'laptop');
+  rooms.screenGone(code, 'tv');
+  assert.equal(rooms.view(code).screen.id, 'laptop');
+  rooms.screenGone(code, 'laptop');
+  assert.equal(rooms.view(code).screen, null);
+});
+
+test('songs removed from two devices can both come back, once', () => {
+  const { rooms, code, host: act } = party();
+  const [a, b] = rooms.view(code).queue;
+  const host = (action, id) => act(action, { id });
+  host('remove', a.id);
+  host('remove', b.id);
+  host('undo', a.id);
+  host('undo', b.id);
+  assert.equal(rooms.view(code).queue.length, 3);
+  assert.throws(() => host('undo', a.id), { status: 409 });
+});
+
+test('a channel YouTube fails to answer for keeps its old playlists and is tried again within the hour', async () => {
+  let now = 1;
+  let down = false;
+  const { fetch, calls } = fakeYouTube();
+  const youtube = new YouTube({ key: 'k', fetch: (url, options) => (down && url.includes('forHandle=%40b') ? Promise.reject(new Error('timeout')) : fetch(url, options)) });
+  const library = new Library({ youtube, channels: ['@a', '@b'], now: () => now });
+  const settle = async () => { await library.playlists({}); await new Promise((done) => setTimeout(done, 20)); return (await library.playlists({})).length; };
+  assert.equal(await settle(), 4);
+  down = true;
+  now += 25 * 60 * 60 * 1000;
+  assert.equal(await settle(), 4);
+  down = false;
+  now += 61 * 60 * 1000;
+  const before = calls.length;
+  await settle();
+  assert.ok(calls.length > before);
+});

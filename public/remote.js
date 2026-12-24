@@ -1,6 +1,6 @@
 // The host's phone. Songs are moved and skipped on the server; anything about the player is
 // asked of the big screen, which is the only place a video plays.
-import { $, api, appear, confirmed, el, follow, glide, ICONS, iconButton, latestOf, store, sung } from './common.js';
+import { $, api, appear, confirmed, coverFor, el, follow, glide, ICONS, iconButton, latestOf, store, sung } from './common.js';
 
 let host = store.get('pp-remote');
 let room = null;
@@ -30,7 +30,7 @@ function text(id, value) {
   $(id).hidden = !value;
 }
 
-const coverOf = (song) => `/api/cover/${host.code}/${song.id}?v=${song.videoId}`;
+const coverOf = (song) => coverFor(host.code, song);
 const noArt = (event) => event.target.classList.add('none');
 $('art').onerror = noArt;
 
@@ -54,9 +54,10 @@ function render() {
   if (song && $('art').getAttribute('src') !== coverOf(song)) { $('art').classList.remove('none'); $('art').src = coverOf(song); }
   $('live').hidden = !now;
   $('toggle').textContent = room.playing ? 'Pause' : 'Play';
+  $('toggle').disabled = !screen?.started;
   $('between').hidden = Boolean(now) || !song || !screen?.started;
   $('hold').textContent = screen?.held ? 'Resume' : 'Wait';
-  text('hint', song && !now && !screen?.started && 'Press "Start the song" on the big screen once. After that you can run everything from here.');
+  text('hint', song && !screen?.started && `Press "${now ? 'Play it from the top' : 'Start the song'}" on the big screen once. After that you can run everything from here.`);
 
   $('next-title').hidden = !queue.length;
   const focus = document.activeElement?.dataset?.key;

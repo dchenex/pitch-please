@@ -17,18 +17,20 @@ export async function api(path, { token, body } = {}) {
   } catch {
     throw Object.assign(new Error("Can't reach the party. Check your Wi-Fi."), { status: 0 });
   }
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(data.error ?? 'Something went wrong. Try again.'), { status: response.status });
+  const data = await response.json().catch(() => null);
+  // Only the party's own server can say that something is gone. A tunnel or router in between may answer too.
+  if (!data || (!response.ok && !data.error)) throw Object.assign(new Error("Can't reach the party. Check your Wi-Fi."), { status: 0 });
+  if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status });
   return data;
 }
 
 /** Follows a party live. Reconnects by itself, and at once when a sleeping phone wakes. */
-export function follow(code, onState, onLost) {
+export function follow(code, onState, onLost, query = '') {
   let source, retry;
   const open = () => {
     clearTimeout(retry);
     source?.close();
-    source = new EventSource(`/api/rooms/${code}/events`);
+    source = new EventSource(`/api/rooms/${code}/events${query}`);
     source.onmessage = (event) => {
       const view = JSON.parse(event.data);
       if (!view.ended) return onState(view);
@@ -108,6 +110,8 @@ export function appear(...nodes) {
  * Lets the rows of a list slide to their new places. Call it before anything on the page
  * changes, then call what it returns with the new rows, each carrying its own data-id.
  */
+/** A short beat for something that just changed in place, like a countdown. */
+export const pop = (node) => still.matches || node.animate([{ transform: 'scale(1.12)' }, {}], { duration: 260, easing: EASE });
 export function glide(list) {
   const seen = list.getClientRects().length > 0 && !still.matches;
   const rows = () => [...list.children].filter((row) => !row.inert);
@@ -148,3 +152,7 @@ export function sung(history, coverOf) {
     return row;
   }));
 }
+
+/** A song's picture. The address changes with the song's details, so a corrected title gets its own cover. */
+export const coverFor = (code, { id, videoId, title, artist }) => `/api/cover/${code}/${id}?${new URLSearchParams({ v: `${videoId} ${title} ${artist}` })}`;
+export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
