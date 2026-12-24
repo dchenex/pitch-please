@@ -36,9 +36,38 @@ test('songs play in order and a second tap on End does nothing', () => {
 
 test('one waiting song per guest; changing it keeps the place', () => {
   const { rooms, code, guests, view } = party();
-  rooms.submit(code, guests[1].token, song(9), 'Dee');
+  assert.throws(() => rooms.submit(code, guests[1].token, song(9)), /already have a song/);
+  rooms.submit(code, guests[1].token, song(9), 'Dee', view().queue[1].id);
   assert.deepEqual(titles(view()), ['Song 0', 'Song 9', 'Song 2']);
   assert.equal(view().queue[1].singer, 'Ben and Dee');
+});
+
+test('a singer can line up one more song while theirs is up or on stage', () => {
+  const { rooms, code, guests, host, view } = party(['Ana', 'Ben']);
+  const { token } = guests[0];
+  const first = view().nextId;
+  rooms.submit(code, token, song(5)); // up: goes to the back, and the current song stays
+  assert.deepEqual(titles(view()), ['Song 0', 'Song 1', 'Song 5']);
+  assert.throws(() => rooms.submit(code, token, song(6)), /already have a song/);
+  host('start', { id: first });
+  assert.throws(() => rooms.submit(code, token, song(6)), /already have a song/);
+  assert.throws(() => rooms.submit(code, token, song(6), '', first), /no longer in line/);
+  rooms.submit(code, token, song(6), '', view().queue[1].id);
+  assert.equal(view().now.title, 'Song 0');
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 6']);
+  rooms.leave(code, token);
+  rooms.submit(code, token, song(7)); // on stage with nothing waiting
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 7']);
+});
+
+test('a second song of your own is not "someone else", and undo still works with it', () => {
+  const { rooms, code, guests, host, view } = party(['Ana']);
+  rooms.submit(code, guests[0].token, song(5));
+  assert.throws(() => rooms.yield(code, guests[0].token), /Nobody else/);
+  const [a] = view().queue;
+  host('remove', { id: a.id });
+  host('undo', { id: a.id });
+  assert.deepEqual(titles(view()), ['Song 0', 'Song 5']);
 });
 
 test('a video that will not play is skipped and its singer keeps the front spot', () => {
@@ -49,7 +78,7 @@ test('a video that will not play is skipped and its singer keeps the front spot'
   assert.equal(view().queue[0].blocked, true);
   assert.equal(view().nextId, view().queue[1].id);
   assert.throws(() => host('start', { id }), /won't play/);
-  rooms.submit(code, guests[0].token, song(7));
+  rooms.submit(code, guests[0].token, song(7), '', id);
   assert.equal(view().nextId, id);
   assert.equal(view().notice, null);
 });

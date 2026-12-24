@@ -11,6 +11,7 @@ const IDEAS = [
 let me = code ? store.get(key) : null;
 let room = null;
 let picking = null; // 'find' or 'confirm' while the guest is choosing
+let adding = false; // choosing one more song while the current one is up or on stage
 let picked = null;
 let before = {};
 let shown = null;
@@ -19,6 +20,11 @@ let shelves = null; // playlists from the karaoke channels, once they arrive
 let featured = []; // songs from the first one
 
 const mine = () => room?.queue.find((entry) => entry.guestId === me?.id);
+/** The guest's song after the one that is up or on stage. */
+const afterThis = () => {
+  const own = room?.queue.filter((entry) => entry.guestId === me?.id) ?? [];
+  return room?.now?.guestId === me?.id ? own[0] : own[1];
+};
 const call = (action, body = {}) => api(`rooms/${code}/${action}`, { token: me.token, body });
 const label = (song) => [song.title, song.artist].filter(Boolean).join(', ');
 
@@ -46,23 +52,32 @@ function render() {
   const entry = mine();
   const singing = room.now?.guestId === me.id;
   const up = Boolean(entry) && !room.now && room.nextId === entry.id;
+  const later = afterThis();
 
-  if (before.singing && !singing && !entry) picking = null;
+  if (singing && !before.singing && !adding) picking = null;
+  if (before.singing && !singing && !entry && !adding) picking = null;
   if (before.entry && !entry && !singing && !before.leaving) say('The host took your song off the line.');
   if (up && !before.up) {
     picking = null;
+    adding = false;
     try { navigator.vibrate?.([200, 100, 200]); } catch { /* not allowed until the first tap */ }
   }
-  if (entry?.blocked && !before.blocked) picking = 'find';
+  if (entry?.blocked && !before.blocked) { picking = 'find'; adding = false; }
   before = { singing, up, entry: Boolean(entry), blocked: Boolean(entry?.blocked) };
 
-  $('spot').hidden = !entry || entry.blocked;
-  if (entry) $('spot-place').textContent = up || room.queue.indexOf(entry) === 0 ? 'Next' : ordinal(room.queue.indexOf(entry) + 1);
+  $('spot').hidden = !singing && (!entry || entry.blocked);
+  if (singing) $('spot-place').textContent = 'On stage';
+  else if (entry) $('spot-place').textContent = up || room.queue.indexOf(entry) === 0 ? 'Next' : ordinal(room.queue.indexOf(entry) + 1);
   $('spot').setAttribute('aria-label', 'See your place in line');
   problem($('find-note'), entry?.blocked && `"${entry.title}" won't play at this party. Pick another and you'll keep your spot.`);
-  $('submit').textContent = entry ? 'Use this song' : 'Get in line';
+  $('submit').textContent = (adding ? later : entry) ? 'Use this song' : 'Get in line';
+  for (const id of ['u', 'o']) {
+    $(`${id}-later`).textContent = later ? `Your next song: ${label(later)}, ${ordinal(room.queue.indexOf(later) + 1)} in line.` : '';
+    $(`${id}-later`).hidden = !later;
+    $(`${id}-add`).textContent = later ? 'Change your next song' : 'Add another song';
+  }
 
-  if (singing) {
+  if (singing && !(picking && adding)) {
     stage(room.now, 'The words are on the big screen.');
     return show('onstage');
   }
@@ -76,7 +91,7 @@ function render() {
     $('u-title').textContent = entry.title;
     $('u-artist').textContent = entry.artist;
     $('u-singer').textContent = `${entry.singer}, grab the mic.`;
-    $('yield').hidden = !room.queue.some((other, i) => i > room.queue.indexOf(entry) && !other.blocked);
+    $('yield').hidden = !room.queue.some((other, i) => i > room.queue.indexOf(entry) && !other.blocked && other.guestId !== me.id);
     return show('up');
   }
   const place = room.queue.indexOf(entry) + 1;
@@ -86,7 +101,7 @@ function render() {
   const waiting = (song, tag) => el('li', {}, el('div', {}, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer)), tag ? el('em', {}, tag) : null);
   $('l-list').replaceChildren(
     ...(room.now ? [waiting(room.now, 'Singing now')] : []),
-    ...room.queue.map((song) => waiting(song, song === entry ? 'You' : song.blocked ? 'Picking again' : ''))
+    ...room.queue.map((song) => waiting(song, song.guestId === me.id ? 'You' : song.blocked ? 'Picking again' : ''))
   );
   show('line');
 }
@@ -250,20 +265,23 @@ $('search').addEventListener('submit', (event) => { event.preventDefault(); sear
 $('q').addEventListener('input', typed);
 $('clear').onclick = () => { $('q').value = ''; typed(); $('q').focus(); };
 for (const id of ['song', 'artist']) $(id).addEventListener('input', naming);
-$('spot').onclick = () => { picking = null; render(); };
+for (const id of ['u-add', 'o-add']) $(id).onclick = () => { adding = true; picking = 'find'; render(); };
+$('spot').onclick = () => { adding = false; picking = null; render(); };
 $('back').onclick = () => { picking = 'find'; render(); };
 $('swap').onclick = () => { [$('song').value, $('artist').value] = [$('artist').value, $('song').value]; naming(); };
 $('submit').onclick = () => tap($('submit'), async () => {
   if (!$('song').value.trim()) throw new Error('Add the name of the song.');
-  const view = await call('song', { videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
+  const replace = (adding ? afterThis() : mine())?.id;
+  const view = await call('song', { replace, videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
   picking = null;
+  adding = false;
   $('q').value = '';
   $('clear').hidden = true;
   $('partner').value = '';
   ideas();
   return view;
 }, (message) => problem($('confirm-bad'), message));
-$('change').onclick = () => { picking = 'find'; render(); };
+$('change').onclick = () => { adding = false; picking = 'find'; render(); };
 $('leave').onclick = () => tap($('leave'), () => { before.leaving = true; return call('leave'); });
 $('coming').onclick = () => tap($('coming'), () => call('ready'));
 $('yield').onclick = () => tap($('yield'), () => call('yield'));
