@@ -34,10 +34,12 @@ first, which don't count toward that limit, and remembers every search for a day
 
 ## Good to know
 
-- To finish, click **Edit**, then **End the party** twice. That ends it on every phone too.
+- To finish, click **Edit**, then **End the party**, then **Are you sure?** That ends it on every phone too.
 - The host has to click **Start the song**, because browsers block sound until someone clicks.
 - YouTube doesn't let every video play on other sites. The app leaves out the ones
   YouTube marks, skips any that still fail, and keeps the singer's place while they pick another.
+- If a video is stuck or is the wrong one, click **Edit**, then **Video won't play**. **Find a
+  replacement** plays the next version it can find (this needs search), or you can skip the song.
 - Ads may play. The app doesn't cover or change YouTube's player.
 - Parties are saved in `data/`, so a restart doesn't lose the line. They are removed
   after two days without activity.

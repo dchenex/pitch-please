@@ -8,6 +8,10 @@ let removed = null;
 let playingId = null; // the song this window's player has loaded
 let player = null;
 let playerReady = false;
+let canSearch = false;
+let fixing = null; // 'ask' or 'find' while the host deals with a video that won't play
+let fixId = null;
+let turn = 0;
 let starting = Promise.resolve(); // settles once the server knows which song is on
 
 const send = (action, extra = {}) => api(`rooms/${host.code}/host`, { token: host.hostToken, body: { action, ...extra } })
@@ -58,6 +62,7 @@ async function load(song) {
       },
       onError: async ({ data }) => {
         if (data === 153) return say(`YouTube won't play on this address. Open http://localhost:${location.port || 80}/host on this computer instead.`, 60000);
+        if (fixing) return; // the host is already choosing what to do
         const failed = playingId;
         await starting; // YouTube can refuse a video before the server has answered
         if (failed && room?.now?.id === failed && failed === playingId) quiet(send('blocked', { id: playingId }));
@@ -95,12 +100,17 @@ function render() {
   const { now, queue, notice } = room;
   if (playingId && now?.id !== playingId) stop();
   const live = Boolean(now) && now.id === playingId;
+  if (fixing && (!live || now.id !== fixId)) fixing = null;
   const next = queue.find((song) => song.id === room.nextId);
   const song = now ?? next;
   paint(song);
 
   $('panel').hidden = live;
-  $('video').style.visibility = live ? 'visible' : 'hidden';
+  $('fix').hidden = !fixing;
+  $('fix-ask').hidden = fixing !== 'ask';
+  $('fix-find').hidden = fixing !== 'find';
+  $('controls').hidden = Boolean(fixing);
+  $('video').style.visibility = live && !fixing ? 'visible' : 'hidden';
   $('now').hidden = !live;
   if (live) {
     text('n-title', now.title);
@@ -121,7 +131,7 @@ function render() {
   $('edit').textContent = editing ? 'Done' : 'Edit';
   $('edit').setAttribute('aria-pressed', editing);
   $('manage').hidden = !editing;
-  $('blocked').hidden = !live;
+  $('blocked').hidden = !live || Boolean(fixing);
   const focus = document.activeElement?.dataset?.key;
   $('queue').replaceChildren(...queue.map((item, i) => el('li', {},
     el('div', {}, el('b', {}, item.title), item.artist ? el('span', {}, item.artist) : null,
@@ -156,14 +166,83 @@ $('play-next').onclick = () => {
 };
 $('toggle').onclick = () => { if (playerReady) room.playing ? player.pauseVideo() : player.playVideo(); };
 $('finish').onclick = () => room.now && quiet(send('finish', { id: room.now.id }));
-$('blocked').onclick = () => room.now && quiet(send('blocked', { id: room.now.id }));
+
+/* When a video won't play: another version, or on to the next singer */
+
+$('blocked').onclick = () => {
+  if (!room.now) return;
+  fixing = 'ask';
+  fixId = room.now.id;
+  if (playerReady) player.pauseVideo(); // it is hidden while the host decides
+  $('f-title').textContent = `${room.now.title} won't play?`;
+  $('f-singer').textContent = `Sung by ${room.now.singer}`;
+  $('f-phone').textContent = `Let ${room.now.singer} pick on their phone`;
+  render();
+  $('f-find').focus();
+};
+$('f-cancel').onclick = () => { fixing = null; render(); if (playerReady) player.playVideo(); };
+$('f-skip').onclick = () => quiet(send('skip', { id: fixId }));
+$('f-phone').onclick = () => quiet(send('blocked', { id: fixId }));
+$('f-back').onclick = () => { turn++; fixing = 'ask'; render(); };
+$('f-find').onclick = () => {
+  fixing = 'find';
+  $('f-q').placeholder = canSearch ? 'Search, or paste a YouTube link' : 'Paste a YouTube link';
+  $('f-q').setAttribute('aria-label', $('f-q').placeholder);
+  $('f-q').value = '';
+  $('f-results').replaceChildren();
+  render();
+  const words = [room.now.title, room.now.artist].filter(Boolean).join(' ');
+  if (canSearch) look(words, room.now);
+  else {
+    $('f-results').append(el('a', { className: 'button line', target: '_blank', rel: 'noopener', href: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${words} karaoke`)}` }, 'Look on YouTube, then paste the link above'));
+    $('f-q').focus();
+  }
+};
+$('f-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const words = $('f-q').value.trim();
+  if (words) look(words);
+});
+
+const plain = (value) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** Finds videos. Given the song to replace, it plays the next version of it without asking. */
+async function look(words, song = null) {
+  const mine = ++turn;
+  const note = (message) => $('f-results').replaceChildren(el('p', {}, message));
+  const link = /youtu\.?be/i.test(words) && /[/.]/.test(words);
+  note(link ? 'Checking that link...' : 'Looking for other versions...');
+  try {
+    const path = link ? `lookup?link=${encodeURIComponent(words)}` : `search?q=${encodeURIComponent(words)}`;
+    const found = await api(`rooms/${host.code}/${path}`, { token: host.hostToken });
+    if (mine !== turn || fixing !== 'find') return;
+    if (link) return replace(found);
+    const songs = found.songs.filter((item) => item.videoId !== room.now.videoId).slice(0, 12);
+    // The server leaves out videos that already failed, so asking again moves on to the next one.
+    const next = song && songs.find((item) => ` ${plain(`${item.title} ${item.videoTitle ?? ''}`)} `.includes(` ${plain(song.title)} `));
+    if (next) return replace({ videoId: next.videoId, title: song.title, artist: song.artist });
+    if (!songs.length) return note('No other version found. Try other words, or paste a link.');
+    $('f-results').replaceChildren(...songs.map((item) => el('button', { type: 'button', onclick: () => replace(item) },
+      el('img', { src: `https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg`, alt: '' }),
+      el('span', {}, el('b', {}, item.title), el('small', {}, [item.artist, item.channel].filter(Boolean).join(', '))))));
+  } catch (error) { if (mine === turn) note(error.message); }
+}
+
+async function replace({ videoId, title, artist }) {
+  try { await send('replace', { id: fixId, videoId, title, artist }); } catch { return; }
+  if (!room.now) return;
+  fixing = null;
+  load(room.now).catch((error) => say(error.message));
+  render();
+}
+
 $('edit').onclick = () => { editing = !editing; removed = null; render(); };
 $('undo-button').onclick = () => { const { id } = removed; removed = null; quiet(send('undo', { id })); render(); };
 let sure = 0;
 $('end').onclick = () => {
   if (Date.now() - sure > 4000) {
     sure = Date.now();
-    $('end').textContent = 'Tap again to end the party';
+    $('end').textContent = 'Are you sure?';
     setTimeout(() => { $('end').textContent = 'End the party'; }, 4000);
     return;
   }
@@ -188,7 +267,9 @@ $('create').addEventListener('submit', async (event) => {
 });
 
 async function open() {
-  const { joinUrl } = await api(`rooms/${host.code}/host`, { token: host.hostToken });
+  const info = await api(`rooms/${host.code}/host`, { token: host.hostToken });
+  const { joinUrl } = info;
+  canSearch = info.canSearch;
   $('room-code').textContent = host.code;
   $('address').textContent = new URL(joinUrl).host;
   $('qr').src = `/api/rooms/${host.code}/qr.svg`;
