@@ -26,8 +26,9 @@ export async function api(path, { token, body } = {}) {
 
 /** Follows a party live. Reconnects by itself, and at once when a sleeping phone wakes. */
 export function follow(code, onState, onLost, query = '') {
-  let source, retry;
+  let source, retry, over;
   const open = () => {
+    if (over) return;
     clearTimeout(retry);
     source?.close();
     source = new EventSource(`/api/rooms/${code}/events${query}`);
@@ -35,12 +36,13 @@ export function follow(code, onState, onLost, query = '') {
       const view = JSON.parse(event.data);
       if (!view.ended) return onState(view);
       source.close();
+      over = true;
       onLost();
     };
     source.onerror = async () => {
       if (source.readyState !== EventSource.CLOSED) return;
       const gone = await api(`rooms/${code}`).then(() => false, (error) => error.status === 404);
-      if (gone) onLost(); else retry = setTimeout(open, 3000);
+      if (gone) { over = true; onLost(); } else retry = setTimeout(open, 3000);
     };
   };
   open();
@@ -92,6 +94,13 @@ export const ICONS = { up: 'M9 16V3M3 9L9 3L15 9', down: 'M9 2V15M3 9L9 15L15 9'
 
 /** Answers and live news can arrive out of order. This keeps the newer one. */
 export const latestOf = (room, view) => (room && view.rev < room.rev ? room : view);
+
+/** Gives short messages a place of their own on the page, before `node`, so they cover nothing. Without one they float. */
+export function dock(node) {
+  const toast = $('toast');
+  if (node ? node.previousSibling !== toast : toast.parentNode !== document.body) node ? node.before(toast) : document.body.append(toast);
+  toast.classList.toggle('docked', Boolean(node));
+}
 
 /** YouTube's player code. The page can only ask for it once. */
 let youtube;

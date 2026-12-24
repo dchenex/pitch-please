@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { computerName, wifiAddress } from '../lib/app.js';
+import { computerName, countryOf, wifiAddress } from '../lib/app.js';
 import { fillLine } from '../lib/demo.js';
 import { Library } from '../lib/library.js';
 import { Rooms } from '../lib/rooms.js';
 import { splitTitle } from '../lib/titles.js';
-import { seconds, videoIdFrom, YouTube } from '../lib/youtube.js';
+import { isShort, playsIn, seconds, videoIdFrom, YouTube } from '../lib/youtube.js';
 import { average, contrastWithWhite, shades } from '../public/color.js';
 import { fakeYouTube } from './fake-youtube.js';
 
@@ -35,13 +35,6 @@ test('songs play in order and a second tap on End does nothing', () => {
   assert.equal(view().now.title, 'Song 1');
 });
 
-test('changing a song keeps the place', () => {
-  const { rooms, code, guests, view } = party();
-  rooms.submit(code, guests[1].token, song(9), 'Dee', view().queue[1].id);
-  assert.deepEqual(titles(view()), ['Song 0', 'Song 9', 'Song 2']);
-  assert.equal(view().queue[1].singer, 'Ben and Dee');
-});
-
 test('a guest can have two songs waiting besides the one that is up or on stage, and more on a list', () => {
   const { rooms, code, guests, host, view } = party(['Ana', 'Ben']);
   const [ana, ben] = guests.map((guest) => guest.token);
@@ -54,9 +47,6 @@ test('a guest can have two songs waiting besides the one that is up or on stage,
   assert.deepEqual(list(), ['Song 7', 'Song 8']);
   host('start', { id: first });
   assert.deepEqual(titles(view()), ['Song 1', 'Song 5', 'Song 6']);
-  assert.throws(() => rooms.submit(code, ana, song(9), '', first), /no longer in line/);
-  rooms.submit(code, ana, song(9), '', view().queue[2].id); // a swap keeps its place and leaves the list alone
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 5', 'Song 9']);
   rooms.leave(code, ben, view().queue[1].id); // someone else's song stays
   assert.equal(view().queue.length, 3);
   rooms.leave(code, ana, view().queue[2].id); // a spot opens, and the list's first song takes it
@@ -64,6 +54,8 @@ test('a guest can have two songs waiting besides the one that is up or on stage,
   assert.deepEqual(list(), ['Song 8']);
   rooms.leave(code, ana);
   assert.deepEqual([titles(view()), list()], [['Song 1'], []]);
+  rooms.submit(code, ben, song(9), 'Dee');
+  assert.equal(view().queue.at(-1).singer, 'Ben and Dee');
 });
 
 test("songs come off a guest's list as they sing, behind everyone who waited", () => {
@@ -128,17 +120,47 @@ test('phones can tell a removed song from one that was sung', () => {
   assert.deepEqual(view().taken, []);
 });
 
-test('a video that will not play is skipped and its singer keeps the front spot', () => {
+test('a video that will not play is skipped for good and the party goes on', () => {
   const { rooms, code, guests, host, view } = party();
-  const id = view().nextId;
+  const { nextId: id, queue: [first, second] } = view();
+  rooms.submit(code, guests[1].token, first);
+  const twin = view().queue.at(-1).id;
   host('start', { id });
   host('blocked', { id });
-  assert.equal(view().queue[0].blocked, true);
-  assert.equal(view().nextId, view().queue[1].id);
-  assert.throws(() => host('start', { id }), /won't play/);
-  rooms.submit(code, guests[0].token, song(7), '', id);
-  assert.equal(view().nextId, id);
-  assert.equal(view().notice, null);
+  assert.equal(view().nextId, second.id);
+  assert.deepEqual(view().unplayable, [id, twin]);
+  assert.equal(view().notice.title, first.title);
+  assert.ok(!view().queue.some((entry) => entry.videoId === first.videoId));
+  assert.throws(() => rooms.submit(code, guests[0].token, first), /can't be played/);
+});
+
+test('a video that failed on one phone is not offered or accepted again', async () => {
+  const { rooms, code, guests } = party();
+  assert.throws(() => rooms.unplayable(code, 'stranger', 'aaaaaaaaaa4'), /Join the party/);
+  rooms.unplayable(code, guests[0].token, 'aaaaaaaaaa4');
+  const library = new Library({ youtube: new YouTube({ key: 'k', fetch: fakeYouTube().fetch }), channels: ['good'] });
+  assert.equal((await library.instant('jolene', rooms.get(code))).length, 0);
+  assert.throws(() => rooms.submit(code, guests[1].token, { videoId: 'aaaaaaaaaa4', title: 'Jolene' }), /can't be played/);
+});
+
+test('videos that do not play in the party country are left out', async () => {
+  const fake = fakeYouTube();
+  const fetch = async (url) => {
+    const response = await fake.fetch(url);
+    if (!String(url).includes('/videos?')) return response;
+    const body = await response.json();
+    for (const item of body.items) if (item.id === 'aaaaaaaaaa4') item.contentDetails = { ...item.contentDetails, regionRestriction: { blocked: ['US'] } };
+    return new Response(JSON.stringify(body));
+  };
+  const youtube = new YouTube({ key: 'k', fetch });
+  const library = new Library({ youtube, channels: ['good'] });
+  const count = async (country) => (await library.instant('jolene', { country })).length;
+  assert.deepEqual([await count('US'), await count('CA'), await count('')], [0, 1, 1]);
+  assert.ok(!('regions' in (await library.instant('jolene', {}))[0]));
+  await assert.rejects(youtube.lookup('https://youtu.be/aaaaaaaaaa4', 'US'), /can't play/);
+  assert.ok(playsIn({ regions: { allowed: ['US'] } }, 'US') && !playsIn({ regions: { allowed: ['GB'] } }, 'US'));
+  const from = (headers) => countryOf({ headers });
+  assert.deepEqual([from({ 'cf-ipcountry': 'CA', 'accept-language': 'en-US' }), from({ 'accept-language': 'en-US,en;q=0.9' }), from({ 'cf-ipcountry': 'XX' }), from({ 'accept-language': 'en' })], ['CA', 'US', '', '']);
 });
 
 test('songs that were sung are kept, newest first, but not videos that failed', () => {
@@ -395,6 +417,64 @@ test("shows each channel's longest playlist, however far down YouTube lists it, 
   assert.equal((await library.playlist('long', {})).length, 200);
 });
 
+test('playlists are read ahead of time and kept for the next start', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'pp-')), 'data', 'playlists.json');
+  const fake = fakeYouTube();
+  const youtube = new YouTube({ key: 'k', fetch: fake.fetch });
+  const first = new Library({ youtube, channels: ['good'], file });
+  first.warm();
+  assert.ok(fake.calls.length);
+  assert.ok((await first.playlists({}))[0].songs.length >= 3);
+  while (!existsSync(file)) await new Promise((done) => setTimeout(done, 5));
+  const lists = await first.playlists({});
+  const before = fake.calls.length;
+  assert.deepEqual(await new Library({ youtube, channels: ['good'], file }).playlists({}), lists);
+  assert.equal(fake.calls.length, before); // nothing was asked again
+  assert.equal((await new Library({ youtube, channels: ['more'], file }).playlists({}))[0].id, 'more-hits'); // other channels, so a new read
+});
+
+test('at least six playlists show, one per channel first, in the order of the channels', async () => {
+  const youtube = new YouTube({ key: 'k', fetch: fakeYouTube().fetch });
+  const shown = async (channels) => {
+    const library = new Library({ youtube, channels });
+    await library.playlists({});
+    await new Promise((done) => setTimeout(done, 30));
+    return (await library.playlists({})).map((list) => list.id);
+  };
+  const eight = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  assert.deepEqual(await shown(eight), eight.map((name) => `${name}-hits`));
+  assert.deepEqual(await shown(['a', 'b', '@gone', 'c']), ['a-hits', 'a-old', 'b-hits', 'b-old', 'c-hits', 'c-old']);
+});
+
+test('Shorts are hidden, but short songs are not', async () => {
+  const item = (duration, embedWidth, embedHeight, title = 'ABBA - Dancing Queen') => ({ snippet: { title }, contentDetails: { duration }, player: { embedWidth, embedHeight } });
+  assert.ok(isShort(item('PT45S', '562', '1000')) && isShort(item('PT2M50S', '562', '1000')) && isShort(item('PT1M30S', '1000', '1000')));
+  assert.ok(isShort(item('PT26S', '1000', '562')) && isShort(item('PT2M', '1000', '562', 'Hello #Shorts')));
+  assert.ok(!isShort(item('PT2M10S', '1000', '562')) && !isShort(item('PT4M', '562', '1000')) && !isShort(item('PT2M10S')));
+  await assert.rejects(new YouTube({ fetch: fakeYouTube().fetch }).lookup('https://youtube.com/shorts/aaaaaaaaaa4'), /Short/);
+});
+
+test('one playlist YouTube fails on does not cost the whole channel, and a used-up allowance keeps the old ones', async () => {
+  let now = 1;
+  let broken = (address) => address.includes('playlistId=good-hits');
+  let fails = 0;
+  const { fetch } = fakeYouTube();
+  const error = (status, reason) => new Response(JSON.stringify({ error: { errors: [{ reason }] } }), { status });
+  let answer = () => error(500, 'backendError');
+  const youtube = new YouTube({ key: 'k', fetch: (url, options) => (broken(String(url)) ? (fails++, answer()) : fetch(url, options)) });
+  const library = new Library({ youtube, channels: ['good', 'more'], now: () => now });
+  const ids = async () => { await library.playlists({}); await new Promise((done) => setTimeout(done, 20)); return (await library.playlists({})).map((list) => list.id); };
+  assert.deepEqual(await ids(), ['good-old', 'more-hits', 'more-old']);
+  assert.equal(fails, 2); // it asked a second time
+  broken = () => false;
+  now += 61 * 60 * 1000;
+  assert.deepEqual(await ids(), ['good-hits', 'good-old', 'more-hits', 'more-old']);
+  broken = (address) => address.includes('channels') && address.includes('id=good');
+  answer = () => error(403, 'quotaExceeded');
+  now += 25 * 60 * 60 * 1000;
+  assert.deepEqual(await ids(), ['good-hits', 'good-old', 'more-hits', 'more-old']);
+});
+
 test('songs already in the playlists cost no search, until someone asks for more', async () => {
   const { fetch, calls } = fakeYouTube();
   const library = new Library({ youtube: new YouTube({ key: 'k', fetch }), channels: ['good'] });
@@ -461,10 +541,10 @@ test('a channel YouTube fails to answer for keeps its old playlists and is tried
   const youtube = new YouTube({ key: 'k', fetch: (url, options) => (down && url.includes('forHandle=%40b') ? Promise.reject(new Error('timeout')) : fetch(url, options)) });
   const library = new Library({ youtube, channels: ['@a', '@b'], now: () => now });
   const settle = async () => { await library.playlists({}); await new Promise((done) => setTimeout(done, 20)); return (await library.playlists({})).length; };
-  assert.equal(await settle(), 2);
+  assert.equal(await settle(), 4);
   down = true;
   now += 25 * 60 * 60 * 1000;
-  assert.equal(await settle(), 2);
+  assert.equal(await settle(), 4);
   down = false;
   now += 61 * 60 * 1000;
   const before = calls.length;

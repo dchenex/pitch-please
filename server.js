@@ -11,7 +11,7 @@ const port = Number(process.env.PORT) || 3000;
 const rooms = new Rooms({ file: process.env.DATA_FILE || fileURLToPath(new URL('data/rooms.json', import.meta.url)) });
 const youtube = new YouTube({ key: process.env.YOUTUBE_API_KEY?.trim() });
 const channels = process.env.KARAOKE_CHANNELS?.split(',').map((channel) => channel.trim()).filter(Boolean);
-const library = new Library({ youtube, channels: channels?.length ? channels : CHANNELS });
+const library = new Library({ youtube, channels: channels?.length ? channels : CHANNELS, file: fileURLToPath(new URL('data/playlists.json', import.meta.url)) });
 // Render tells its apps their own address.
 const publicUrl = process.env.PUBLIC_URL?.trim() || process.env.RENDER_EXTERNAL_URL?.trim();
 const server = createApp({ rooms, youtube, library, publicUrl, localName: computerName(), demo });

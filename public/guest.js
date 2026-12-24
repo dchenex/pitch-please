@@ -1,4 +1,4 @@
-import { $, api, appear, confirmed, coverFor, el, follow, glide, ICONS, iconButton, latestOf, pause as wait, store, sung } from './common.js';
+import { $, api, appear, confirmed, coverFor, el, follow, glide, ICONS, iconButton, latestOf, pause as wait, store, sung, dock } from './common.js';
 
 const code = location.pathname.slice(1).toUpperCase();
 const key = `pp-guest-${code}`;
@@ -15,7 +15,6 @@ let picking = null; // 'find' or 'confirm' while the guest is choosing
 let adding = false; // a song is on its way to the line
 let fresh = null; // the song that was just added, which glows once
 let watching = false; // looking at the line without a song in it
-let swapping = null; // id of the waiting song being replaced; otherwise a pick is one more song
 const dropped = new Set(); // songs this guest took off the line
 let looked = false; // opened the line from the song picker, so there is a way back to it
 let fromLine = false; // opened the song picker from the line
@@ -32,7 +31,10 @@ const call = (action, body = {}) => api(`rooms/${code}/${action}`, { token: me.t
 const count = (n) => `${n} ${n === 1 ? 'song' : 'songs'}`;
 const label = (song) => [song.title, song.artist].filter(Boolean).join(', ');
 
+/** The buttons at the bottom of the page that shows. Messages go right above them. */
+const seat = () => dock(document.querySelector('section:not([hidden]) :is(.bar, .foot) > :not(#toast)'));
 function say(message) {
+  seat();
   $('toast').textContent = message;
   $('toast').hidden = false;
   clearTimeout(say.timer);
@@ -48,6 +50,7 @@ function show(id) {
     $(id).style.setProperty('--from', steps.indexOf(id) < steps.indexOf(shown) ? '-28px' : '28px'); // back comes from the left
   }
   shown = id;
+  seat();
   if (id === 'confirm') check(picked); else if (preview) endPreview();
   arrows();
 }
@@ -58,7 +61,7 @@ function backStep() {
   if (shown === 'line') return looked ? () => { looked = false; fromLine = false; watching = false; picking = 'find'; render(); } : null;
   if (shown !== 'find') return null;
   if ($('q').value || $('results').dataset.view === 'songs') return () => { $('q').value = ''; typed(); scrollTo(0, 0); };
-  return fromLine ? () => { fromLine = false; swapping = null; picking = null; watching = true; render(); } : null;
+  return fromLine ? () => { fromLine = false; picking = null; watching = true; render(); } : null;
 }
 function arrows() {
   const step = backStep();
@@ -76,7 +79,7 @@ addEventListener('popstate', goBack);
 function render() {
   if (!room) return;
   if (!me) {
-    $('where').textContent = `You're at ${room.name || 'the party'}. Room ${room.code}.`;
+    $('where').textContent = `You're at ${room.name || 'the party'}. Room\u00a0${room.code}.`;
     $('join').hidden = false;
     $('rule').textContent = `You can have ${count(room.maxWaiting)} in the queue at a time. Add more to your own list, and they join the queue as you sing.`;
     $('welcome-top').hidden = false;
@@ -84,22 +87,17 @@ function render() {
   }
   const songs = mine();
   const singing = room.now?.guestId === me.id;
-  const entry = songs.find((song) => !song.blocked);
-  const refused = songs.find((song) => song.blocked);
+  const [entry] = songs;
   const up = Boolean(entry) && !room.now && room.nextId === entry.id;
   const later = songs.filter((song) => !up || song !== entry);
 
-  if (before.songs?.some((id) => room.taken.includes(id) && !dropped.has(id))) say('The host took a song of yours off the line.');
-  if (!adding && swapping && !songs.some((song) => song.id === swapping)) { swapping = null; picking = null; }
-  if (up && !before.up && !adding) {
-    picking = null;
-    swapping = null;
-  }
-  if (refused && refused.id !== before.refused) { swapping = refused.id; picking = 'find'; }
-  if (refused && !entry && !singing && !picking) swapping = refused.id;
+  const lost = before.songs?.some((id) => room.taken.includes(id) && !dropped.has(id));
+  const failed = before.all?.find((song) => room.unplayable.includes(song.id));
+  if (up && !before.up && !adding) picking = null;
   const moved = songs.find((song) => before.list?.includes(song.id));
-  if (moved) say(`${moved.title} moved from your list to the queue.`);
-  before = { up, refused: refused?.id, songs: songs.map((song) => song.id), list: listed().map((song) => song.id) };
+  const news = [failed && `${failed.title} couldn't be played, so it came off the line.`, lost && 'The host took a song of yours off the line.', moved && `${moved.title} moved from your list to the queue.`].filter(Boolean);
+  if (news.length) say(news.join(' '));
+  before = { up, all: [singing && room.now, ...songs, ...listed()].filter(Boolean), songs: songs.map((song) => song.id), list: listed().map((song) => song.id) };
 
   const waits = room.queue.length;
   $('spot-place').textContent = singing ? "You're on"
@@ -107,14 +105,12 @@ function render() {
       : waits ? `${waits} ${waits === 1 ? 'song' : 'songs'}` : '';
   $('spot-place').hidden = !$('spot-place').textContent;
   $('spot').classList.toggle('yours', Boolean(singing || entry));
-  const swap = songs.find((song) => song.id === swapping);
-  problem($('find-note'), swap && `"${swap.title}" won't play at this party. Pick another and you'll keep your spot.`);
-  const full = !refused && later.length >= room.maxWaiting; // the next song goes on the guest's own list
-  $('submit').textContent = swap ? 'Use this song' : full ? 'Add to your list' : 'Get in line';
+  const full = later.length >= room.maxWaiting; // the next song goes on the guest's own list
+  $('submit').textContent = full ? 'Add to your list' : 'Get in line';
   problem($('c-rule'), full && `You have ${count(later.length)} in the queue already. This one waits on your list and joins when a spot opens.`);
   $('l-rule').textContent = full ? `You have ${count(later.length)} in the queue, the most at a time. More go on your list.`
     : later.length ? `You have ${later.length} of ${count(room.maxWaiting)} in the queue.` : `You can have ${count(room.maxWaiting)} in the queue at a time.`;
-  $('l-add').textContent = refused ? 'Pick another video' : songs.length || singing ? 'Add another song' : 'Add a song';
+  $('l-add').textContent = songs.length || singing ? 'Add another song' : 'Add a song';
   if (entry || singing) watching = false;
 
   if (picking === 'confirm') return show('confirm');
@@ -130,7 +126,7 @@ function render() {
   $('l-song').textContent = about;
   glide($('l-list'))([
     ...(room.now ? [waiting(room.now, 'Singing now')] : []),
-    ...room.queue.map((song) => waiting(song, song.blocked ? 'Picking again' : ''))
+    ...room.queue.map((song) => waiting(song))
   ]);
   $('own').hidden = !listed().length;
   $('own-rule').textContent = `Only ${room.maxWaiting} of your songs can wait in the queue at a time. The next one here joins by itself when a spot opens.`;
@@ -147,7 +143,7 @@ function waiting(song, tag, place) {
   const own = song.guestId === me.id && song.id !== room.now?.id;
   const row = el('li', {},
     el('img', { className: 'art', src: coverOf(song), alt: '', onerror: (event) => event.target.classList.add('none') }),
-    el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer)),
+    el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, place && song.singer === me.name ? null : el('small', {}, song.singer)),
     tag ? el('em', {}, tag) : null,
     place ? moving(song, ...place) : null,
     own ? leaving(song, place ? 'your list' : 'the line') : null);
@@ -173,12 +169,11 @@ async function flash(button, ms = 140) {
   await wait(ms);
 }
 
-/** Opens the song picker, to add a song or to replace the one with this id. */
-function pick(id = null) {
+/** Opens the song picker. */
+function pick() {
   watching = false;
   looked = false;
   fromLine = shown === 'line';
-  swapping = id;
   picking = 'find';
   render();
 }
@@ -204,8 +199,8 @@ async function tap(button, work, onError = say) {
 const art = (id, size = 'mq') => el('img', { src: `https://i.ytimg.com/vi/${id}/${size}default.jpg`, alt: '', loading: 'lazy' });
 const clock = (s) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '');
 const names = (song) => el('div', {}, el('b', {}, song.title), el('span', {}, song.artist || song.channel));
-const row = (song) => el('button', { type: 'button', className: 'song', onclick: () => choose(song) }, art(song.videoId), names(song), el('small', {}, clock(song.seconds)));
-const cover = (song) => el('button', { type: 'button', className: 'cover', onclick: () => choose(song) }, art(song.videoId, 'hq'), names(song));
+const row = (song) => el('button', { type: 'button', className: 'song', value: song.videoId, onclick: () => choose(song) }, art(song.videoId), names(song), el('small', {}, clock(song.seconds)));
+const cover = (song) => el('button', { type: 'button', className: 'cover', value: song.videoId, onclick: () => choose(song) }, art(song.videoId, 'hq'), names(song));
 const more = () => el('button', { type: 'button', className: 'line wide', onclick: () => search(true) }, 'Search all of YouTube');
 const credit = () => el('p', { className: 'credit' }, 'Videos from YouTube');
 
@@ -236,8 +231,8 @@ async function browse(shelf) {
 
 async function loadShelves() {
   if (!me?.canSearch) return;
-  shelves = await api(`rooms/${code}/playlists`, { token: me.token }).catch(() => []);
-  if (shelves.length) featured = await api(`rooms/${code}/playlists?id=${encodeURIComponent(shelves[0].id)}`, { token: me.token }).catch(() => []);
+  shelves = await api(`rooms/${code}/playlists`, { token: me.token }).catch(() => { setTimeout(loadShelves, 20000); return []; });
+  featured = shelves[0]?.songs ?? [];
   if (!$('q').value && $('results').dataset.view === 'ideas') ideas();
 }
 
@@ -247,7 +242,7 @@ function ideas(message) {
   if (me?.canSearch && !shelves) return fill('ideas', bad, el('p', { className: 'wait' }, 'Getting song ideas...'));
   if (shelves?.length) {
     return fill('ideas', bad,
-      featured.length > 0 && [el('h2', { className: 'small' }, shelves[0].title), el('div', { className: 'strip' }, featured.slice(0, 12).map(cover))],
+      featured.length > 0 && [el('h2', { className: 'small' }, shelves[0].title), el('div', { className: 'strip' }, featured.map(cover))],
       el('h2', { className: 'small' }, 'YouTube playlist recommendations'),
       el('div', { className: 'tiles' }, shelves.map((shelf) =>
         el('button', { type: 'button', className: 'tile', onclick: () => browse(shelf) }, art(shelf.videoId, 'hq'), el('b', {}, shelf.title), el('span', {}, shelf.channel), el('span', {}, count(shelf.count))))),
@@ -264,6 +259,7 @@ function ideas(message) {
 function choose(song) {
   picked = song;
   picking = 'confirm';
+  $('toast').hidden = true; // it was about another song
   $('song').value = song.title;
   $('artist').value = song.artist;
   $('fix').open = false;
@@ -285,7 +281,7 @@ async function straighten(song) {
   naming();
 }
 
-/* The video on the confirm page is the real one, so guests can see for themselves that it plays. */
+/* The video on the confirm page is the real one. A song can only be added once YouTube has it ready to play. */
 
 let preview = null;
 const verdict = (message) => problem($('c-note'), message);
@@ -294,8 +290,8 @@ function check({ videoId }) {
   endPreview();
   const mine = preview = { videoId };
   $('shot').style.backgroundImage = `url(https://i.ytimg.com/vi/${videoId}/hqdefault.jpg)`;
-  $('submit').disabled = false;
-  verdict('Press play to check the video.');
+  $('submit').disabled = true;
+  verdict('Checking the video...');
   playerAddress().then((address) => {
     if (preview !== mine) return;
     if (address === null) return elsewhere(videoId);
@@ -310,17 +306,32 @@ const playerAddress = () => (found ??= api('player').then(({ address }) => addre
 function elsewhere(videoId) {
   clearTimeout(preview?.timer);
   found = Promise.resolve(null);
+  $('submit').disabled = false;
   $('shot').replaceChildren(el('a', { className: 'button main', href: `https://www.youtube.com/watch?v=${videoId}`, target: '_blank', rel: 'noopener' }, 'Watch on YouTube'));
   verdict('Check the video on YouTube, then come back here.');
 }
 addEventListener('message', ({ source, data }) => {
   if (!preview?.frame || source !== preview.frame.contentWindow || data?.player !== preview.videoId) return;
   clearTimeout(preview.timer);
-  if (data.news === 'plays') verdict("It plays. You're all set.");
-  if (data.news === 'bad') verdict("This one won't play. Go back and pick another.");
-  if (data.news === 'unsure') verdict();
+  const allow = (message) => { verdict(message); $('submit').disabled = false; };
+  if (data.news === 'here') preview.timer = setTimeout(allow, 8000); // a slow YouTube shouldn't keep anyone waiting for good
+  if (data.news === 'ready') preview.timer = setTimeout(allow, 400, 'Press play to preview it.'); // a refusal comes right after this, if at all
+  if (data.news === 'plays') allow("It plays. You're all set.");
+  if (data.news === 'bad') unplayable(preview.videoId);
+  if (data.news === 'unsure') allow();
   if (data.news === 'long') { verdict('This one is longer than 12 minutes. Go back and pick a shorter one.'); $('submit').disabled = true; }
 });
+/** YouTube refused the video, so it leaves the page and nobody at this party is offered it again. */
+function unplayable(videoId) {
+  call('unplayable', { videoId }).catch(() => {});
+  featured = featured.filter((song) => song.videoId !== videoId);
+  for (const button of $('results').querySelectorAll(`button[value="${videoId}"]`)) button.remove();
+  if (shown !== 'confirm') return;
+  if (!$('results').querySelector('.song, .cover')) { $('q').value = ''; typed(); } // it was the only match
+  picking = 'find';
+  render();
+  say("That video can't be played here, so it's off the list.");
+}
 function endPreview() {
   clearTimeout(preview?.timer);
   preview = null;
@@ -351,6 +362,7 @@ const isLink = (words) => /youtu\.?be/i.test(words) && /[/.]/.test(words);
 /** Shows matches from the playlists as the guest types, which costs no searches. */
 let pause;
 function typed() {
+  $('toast').hidden = true;
   const words = $('q').value.trim();
   const turn = ++latest;
   $('clear').hidden = !$('q').value;
@@ -414,23 +426,22 @@ $('search').addEventListener('submit', (event) => { event.preventDefault(); sear
 $('q').addEventListener('input', typed);
 $('clear').onclick = () => { $('q').value = ''; typed(); $('q').focus(); };
 for (const id of ['song', 'artist']) $(id).addEventListener('input', naming);
-$('l-add').onclick = () => tap($('l-add'), () => flash($('l-add')).then(() => pick(mine().find((song) => song.blocked)?.id)));
-$('spot').onclick = () => { looked = true; swapping = null; picking = null; watching = true; render(); };
+$('l-add').onclick = () => tap($('l-add'), () => flash($('l-add')).then(pick));
+$('spot').onclick = () => { looked = true; picking = null; watching = true; render(); };
 for (const id of ['back', 'find-back', 'line-back']) $(id).onclick = goBack;
 $('swap').onclick = () => { [$('song').value, $('artist').value] = [$('artist').value, $('song').value]; naming(); };
 $('submit').onclick = () => tap($('submit'), async () => {
   if (!$('song').value.trim()) throw new Error('Add the name of the song.');
   const had = new Set([...mine(), ...listed()].map((song) => song.id));
   adding = true;
-  const sent = call('song', { replace: swapping, videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
+  const sent = call('song', { videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
   // The button flickers in the party's colors before the line shows the song in the same ones.
   const view = await Promise.all([sent, flash($('submit'), 300)]).then(([answer]) => answer).finally(() => {
     adding = false;
   });
-  fresh = [...view.queue, ...view.lists].find((song) => song.guestId === me.id && !had.has(song.id))?.id ?? swapping;
+  fresh = [...view.queue, ...view.lists].find((song) => song.guestId === me.id && !had.has(song.id))?.id;
   setTimeout(() => { fresh = null; }, 1700);
   picking = null;
-  swapping = null;
   looked = false;
   $('q').value = '';
   $('clear').hidden = true;
