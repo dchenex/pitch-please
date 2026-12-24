@@ -1,4 +1,4 @@
-import { $, api, appear, confirmed, coverFor, el, follow, glide, ICONS, iconButton, latestOf, pause as wait, store, sung } from './common.js';
+import { $, api, appear, confirmed, coverFor, el, follow, glide, ICONS, iconButton, latestOf, pause as wait, still, store, sung } from './common.js';
 
 const code = location.pathname.slice(1).toUpperCase();
 const key = `pp-guest-${code}`;
@@ -66,7 +66,7 @@ function render() {
   if (up && !before.up && !adding) {
     picking = null;
     swapping = null;
-    try { navigator.vibrate?.([200, 100, 200]); } catch { /* not allowed until the first tap */ }
+    buzz([200, 100, 200]);
   }
   if (refused && refused.id !== before.refused) { swapping = refused.id; picking = 'find'; }
   if (refused && !entry && !singing && !picking) swapping = refused.id;
@@ -104,7 +104,10 @@ function render() {
   ]);
   sung(room.history, coverOf);
   show('line');
-  if (fresh) $('l-list').querySelector('.fresh')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const added = fresh && $('l-list').querySelector('.fresh');
+  if (added && flying) land(flying, added);
+  else added?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  flying = null;
 }
 
 /** One song in the line. The guest's own can be changed or taken off. */
@@ -127,6 +130,64 @@ function leaving(song) {
   return button;
 }
 const coverOf = (song) => coverFor(code, song);
+
+/** Makes the phone buzz. iPhones have no way to ask for that, but they tap when a switch flips. */
+function buzz(pattern) {
+  try {
+    if (navigator.vibrate) return void navigator.vibrate(pattern);
+    const flip = el('label', { hidden: true }, el('input', { type: 'checkbox' }));
+    flip.firstChild.setAttribute('switch', '');
+    document.body.append(flip);
+    flip.click();
+    flip.remove();
+  } catch { /* not allowed until the first tap */ }
+}
+
+/** The song card flies from the confirm page to its place in the line, and lands with a burst of color. */
+let flying = null;
+function lift() {
+  if (still.matches) return null;
+  const from = $('confirm').querySelector('.playing');
+  const card = from.cloneNode(true);
+  card.className = 'flying';
+  card.setAttribute('aria-hidden', 'true');
+  for (const node of card.querySelectorAll('[id]')) node.removeAttribute('id');
+  return { card, box: from.getBoundingClientRect() };
+}
+function land({ card, box }, row) {
+  const time = 560;
+  row.scrollIntoView({ block: 'center' });
+  for (const motion of $('line').getAnimations()) motion.finish(); // the page stands still, so the card meets its row
+  const spot = row.querySelector('.art').getBoundingClientRect();
+  Object.assign(card.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width + 28}px` }); // 14px more on each side for its frame
+  document.body.append(card);
+  const size = spot.width / 88;
+  const [x, y] = [spot.left - box.left, spot.top - box.top];
+  row.animate([{ opacity: 0 }, { opacity: 0 }], time);
+  card.animate([
+    { transform: 'none', easing: 'cubic-bezier(.2, .8, .4, 1)' },
+    { transform: 'translateY(-26px) scale(1.05)', offset: .32, easing: 'cubic-bezier(.6, 0, .8, .6)' },
+    { transform: `translate(${x}px, ${y}px) scale(${size})` }
+  ], time).finished.then(() => {
+    card.remove();
+    if (!row.isConnected) return;
+    row.animate([{ transform: 'scale(1.05)' }, { transform: 'scale(.985)', offset: .5 }, {}], { duration: 320, easing: 'ease-out' });
+    burst(row.getBoundingClientRect());
+    buzz([30, 40, 50]);
+  }, () => card.remove());
+}
+function burst({ left, top, width, height }) {
+  for (let i = 0; i < 22; i++) {
+    const [u, v] = i % 2 ? [Math.random(), i % 4 === 1 ? 0 : 1] : [i % 4 ? 0 : 1, Math.random()]; // a point on the border
+    const away = 22 + Math.random() * 40;
+    const angle = Math.atan2((v - .5) * height, (u - .5) * width) + Math.random() - .5;
+    const spark = el('i', { className: 'spark' });
+    Object.assign(spark.style, { left: `${left + u * width}px`, top: `${top + v * height}px`, background: u < .5 ? '#FF4F9A' : '#FFB03A' });
+    document.body.append(spark);
+    spark.animate([{ transform: 'scale(1)' }, { transform: `translate(${Math.cos(angle) * away}px, ${Math.sin(angle) * away}px) scale(0)` }],
+      { duration: 450 + Math.random() * 300, easing: 'cubic-bezier(.1, .7, .3, 1)' }).finished.finally(() => spark.remove());
+  }
+}
 
 /** Flashes a button in the party's colors. Done when the flash is. */
 async function flash(button) {
@@ -379,13 +440,15 @@ $('submit').onclick = () => tap($('submit'), async () => {
   if (!$('song').value.trim()) throw new Error('Add the name of the song.');
   const had = new Set(mine().map((song) => song.id));
   adding = true;
+  buzz(20);
   const sent = call('song', { replace: swapping, videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
   // The button flickers in the party's colors before the line shows the song in the same ones.
   const view = await Promise.all([sent, flash($('submit'))]).then(([answer]) => answer).finally(() => {
     adding = false;
   });
   fresh = view.queue.find((song) => song.guestId === me.id && !had.has(song.id))?.id ?? swapping;
-  setTimeout(() => { fresh = null; }, 1300);
+  setTimeout(() => { fresh = null; }, 1700);
+  flying = lift();
   picking = null;
   swapping = null;
   $('q').value = '';
