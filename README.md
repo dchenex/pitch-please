@@ -35,16 +35,28 @@ first, which don't count toward that limit, and remembers every search for a day
 ## Good to know
 
 - To finish, click **Edit**, then **End the party**, then **Are you sure?** That ends it on every phone too.
-- The host has to click **Start the song**, because browsers block sound until someone clicks.
+- The host clicks **Start the song** once, because browsers block sound until someone clicks. After
+  that, each song starts by itself after a 5-second countdown. **Wait** stops the countdown.
+  Refreshing the host screen means one more click.
 - YouTube doesn't let every video play on other sites. The app leaves out the ones
   YouTube marks, skips any that still fail, and keeps the singer's place while they pick another.
-- If a video is stuck or is the wrong one, click **Edit**, then **Video won't play**. **Find a
-  replacement** plays the next version it can find (this needs search), or you can skip the song.
+- Phones keep a list of the last 50 songs under **Already sung**, including ones the host skipped.
+- Before adding a song, guests can play its video on their phone to check that it works. If YouTube
+  still refuses it on the big screen, the singer keeps their place and is asked to pick another.
 - Ads may play. The app doesn't cover or change YouTube's player.
 - Parties are saved in `data/`, so a restart doesn't lose the line. They are removed
   after two days without activity.
+
+## Host controls on a phone
+
+On the big screen, press **Edit**, then **Use my phone**, and scan the code with your own phone. The code works once and runs out after 2 minutes. From the phone you can pause, skip, start or hold the next song, reorder and remove songs, and end the party. The very first song still has to be started on the big screen, because browsers block sound until someone clicks there.
 
 ## Develop
 
 `npm test` runs the tests. They need no key and no internet. There is no build step:
 `lib/` is the server and `public/` is what browsers load.
+
+## Album covers
+
+Covers come from Apple's iTunes Search, which is free and needs no key. The server sends only the song
+and artist. When there is no sure match, the YouTube thumbnail is shown instead.

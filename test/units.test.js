@@ -41,41 +41,38 @@ test('changing a song keeps the place', () => {
   assert.equal(view().queue[1].singer, 'Ben and Dee');
 });
 
-test('a guest can have three songs waiting besides the one that is up or on stage', () => {
+test('a guest can have two songs waiting besides the one that is up or on stage', () => {
   const { rooms, code, guests, host, view } = party(['Ana', 'Ben']);
   const [ana, ben] = guests.map((guest) => guest.token);
   const first = view().nextId;
-  for (const n of [5, 6, 7]) rooms.submit(code, ana, song(n)); // up: these go to the back
-  assert.deepEqual(titles(view()), ['Song 0', 'Song 1', 'Song 5', 'Song 6', 'Song 7']);
-  assert.throws(() => rooms.submit(code, ana, song(8)), /already have 3/);
+  for (const n of [5, 6]) rooms.submit(code, ana, song(n)); // up: these go to the back
+  assert.deepEqual(titles(view()), ['Song 0', 'Song 1', 'Song 5', 'Song 6']);
+  assert.throws(() => rooms.submit(code, ana, song(8)), /already have 2/);
   host('start', { id: first });
-  assert.throws(() => rooms.submit(code, ana, song(8)), /already have 3/);
+  assert.throws(() => rooms.submit(code, ana, song(8)), /already have 2/);
   assert.throws(() => rooms.submit(code, ana, song(8), '', first), /no longer in line/);
   rooms.submit(code, ana, song(8), '', view().queue[2].id);
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 5', 'Song 8', 'Song 7']);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 5', 'Song 8']);
   rooms.leave(code, ben, view().queue[1].id); // someone else's song stays
-  assert.equal(view().queue.length, 4);
+  assert.equal(view().queue.length, 3);
   rooms.leave(code, ana, view().queue[2].id);
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 5', 'Song 7']);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 5']);
   rooms.submit(code, ben, song(9)); // waiting behind someone on stage counts too
-  rooms.submit(code, ben, song(10));
-  assert.throws(() => rooms.submit(code, ben, song(11)), /already have 3/);
+  assert.throws(() => rooms.submit(code, ben, song(10)), /already have 2/);
   rooms.leave(code, ana);
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 9', 'Song 10']);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 9']);
 });
 
-test('letting one person go first skips your own other songs', () => {
-  const { rooms, code, guests, host, view } = party(['Ana']);
-  const { token } = guests[0];
-  rooms.submit(code, token, song(5));
-  assert.throws(() => rooms.yield(code, token), /Nobody else/);
-  rooms.submit(code, rooms.join(code, 'Ben').token, song(1));
-  rooms.yield(code, token);
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 0', 'Song 5']);
-  const [, a] = view().queue;
-  host('remove', { id: a.id });
-  host('undo', { id: a.id });
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 0', 'Song 5']);
+test('phones can tell a removed song from one that was sung', () => {
+  const { host, view } = party();
+  const [a, b] = view().queue;
+  host('start', { id: a.id });
+  host('finish', { id: a.id });
+  assert.deepEqual(view().taken, []);
+  host('remove', { id: b.id });
+  assert.deepEqual(view().taken, [b.id]);
+  host('undo', { id: b.id });
+  assert.deepEqual(view().taken, []);
 });
 
 test('a video that will not play is skipped and its singer keeps the front spot', () => {
@@ -91,28 +88,22 @@ test('a video that will not play is skipped and its singer keeps the front spot'
   assert.equal(view().notice, null);
 });
 
-test('the host can swap a video that will not play, or skip the song', () => {
-  const { rooms, code, guests, host, view } = party();
+test('songs that were sung are kept, newest first, but not videos that failed', () => {
+  const { host, view } = party();
+  for (let i = 0; i < 2; i++) {
+    const id = view().nextId;
+    host('start', { id });
+    host('finish', { id });
+  }
   const id = view().nextId;
   host('start', { id });
-  assert.throws(() => rooms.host(code, guests[0].token, { action: 'replace', id, ...song(7) }), { status: 403 });
-  host('replace', { id, ...song(7) });
-  const { now } = view();
-  assert.deepEqual([now.title, now.singer, now.videoId, view().playing], ['Song 7', 'Ana', song(7).videoId, true]);
-  assert.notEqual(now.id, id); // so a late "blocked" about the old video does nothing
   host('blocked', { id });
-  assert.equal(view().now.title, 'Song 7');
-  host('skip', { id: now.id });
-  assert.equal(view().now, null);
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 2']);
-  assert.deepEqual(rooms.get(code).failed, [song(0).videoId, song(7).videoId]);
+  assert.deepEqual(view().history.map((song) => song.title), ['Song 1', 'Song 0']);
+  assert.ok(!('guestId' in view().history[0]));
 });
 
-test('guests can let one person go first, and leave', () => {
+test('guests can leave the line', () => {
   const { rooms, code, guests, view } = party();
-  rooms.yield(code, guests[0].token);
-  assert.deepEqual(titles(view()), ['Song 1', 'Song 0', 'Song 2']);
-  assert.throws(() => rooms.yield(code, guests[2].token), /Nobody else/);
   rooms.leave(code, guests[1].token);
   assert.deepEqual(titles(view()), ['Song 0', 'Song 2']);
 });
@@ -139,6 +130,34 @@ test('only the host can end the party, and every screen hears about it', () => {
   assert.deepEqual(heard, [{ ended: true }]);
   assert.throws(() => rooms.view(code), { status: 404 });
   assert.equal(rooms.view(other).name, 'Other');
+});
+
+test("the host's phone connects with a key that works once and runs out", () => {
+  let now = 0;
+  const rooms = new Rooms({ now: () => now });
+  const { code, hostToken } = rooms.create('Test');
+  const guest = rooms.join(code, 'Ana');
+  assert.throws(() => rooms.pair(code, guest.token), /Only the host/);
+  assert.throws(() => rooms.claim(code, undefined), /already used or ran out/);
+  const { key } = rooms.pair(code, hostToken);
+  assert.ok(!JSON.stringify(rooms.view(code)).includes(key));
+  assert.throws(() => rooms.claim(code, 'guess'), /already used/);
+  assert.equal(rooms.claim(code, key).hostToken, hostToken);
+  assert.throws(() => rooms.claim(code, key), /already used/);
+  const late = rooms.pair(code, hostToken).key;
+  now += 121000;
+  assert.throws(() => rooms.claim(code, late), /ran out/);
+});
+
+test('a phone can only start songs once the big screen has been clicked', () => {
+  const { rooms, code, guests, host, view } = party();
+  const { nextId } = view();
+  assert.throws(() => host('cue', { type: 'go', id: nextId }), /big screen once/);
+  host('screen', { started: true, held: false });
+  host('cue', { type: 'go', id: nextId });
+  assert.deepEqual([view().cue.type, view().cue.song], ['go', nextId]);
+  assert.throws(() => host('cue', { type: 'explode' }), /Unknown/);
+  assert.throws(() => rooms.host(code, guests[0].token, { action: 'cue', type: 'pause' }), /Only the host/);
 });
 
 test('what guests see never includes a token', () => {
@@ -170,7 +189,57 @@ test('splits karaoke titles into song and artist', () => {
     'ABBA - Dancing Queen - Karaoke Version from Zoom Karaoke': ['Dancing Queen', 'ABBA'],
     'Queen - Bohemian Rhapsody (Official Video Remastered)': ['Bohemian Rhapsody', 'Queen'],
     'Jolene by Dolly Parton (Karaoke)': ['Jolene', 'Dolly Parton'],
-    'Wannabe karaoke': ['Wannabe', '']
+    'Wannabe karaoke': ['Wannabe', ''],
+    // Words about the recording go, with or without brackets.
+    'Adele - Hello (Higher Key) Karaoke': ['Hello', 'Adele'],
+    'Adele - Hello Lower Key Karaoke Instrumental': ['Hello', 'Adele'],
+    'Adele - Hello (Karaoke Instrumental) [Female Key]': ['Hello', 'Adele'],
+    'Adele - Hello - Female - Karaoke': ['Hello', 'Adele'],
+    'Adele - Hello Female Karaoke': ['Hello', 'Adele'],
+    'Adele - Hello Karaoke Male Version': ['Hello', 'Adele'],
+    'Adele - Hello (Male)': ['Hello', 'Adele'],
+    'Adele - Hello -3 Semitones (Instrumental)': ['Hello', 'Adele'],
+    'Adele - Hello in the key of F# minor | Karaoke': ['Hello', 'Adele'],
+    'Adele - Hello Male/Female Key': ['Hello', 'Adele'],
+    'Dancing Queen Karaoke - ABBA': ['ABBA', 'Dancing Queen'],
+    'Karaoke Jolene': ['Jolene', ''],
+    'Adele - Hello - Sing King Karaoke': ['Hello', 'Adele'],
+    'KARAOKE | Adele - Hello': ['Hello', 'Adele'],
+    // Misspellings, plurals, other wordings and other languages.
+    'Adele - Hello (Karoke Verison)': ['Hello', 'Adele'],
+    'Adele - Hello Kareoke': ['Hello', 'Adele'],
+    'Adele - Hello karoake Intrumental': ['Hello', 'Adele'],
+    'Adele - Hello Karaokê': ['Hello', 'Adele'],
+    'Adele - Hello カラオケ': ['Hello', 'Adele'],
+    'Adele - Hello Instrumentals': ['Hello', 'Adele'],
+    'Adele - Hello (Inst.)': ['Hello', 'Adele'],
+    'Adele - Hello Higher-Key': ['Hello', 'Adele'],
+    'Adele - Hello Hgher Key Karaoke': ['Hello', 'Adele'],
+    'Adele - Hello in a Lowered Key': ['Hello', 'Adele'],
+    'Adele - Hello 2 keys lower': ['Hello', 'Adele'],
+    'Adele - Hello Key Up (Karaoke)': ['Hello', 'Adele'],
+    'Adele - Hello (Transposed -2)': ['Hello', 'Adele'],
+    "Adele - Hello Women's Key": ['Hello', 'Adele'],
+    'Adele - Hello Men’s Version Karaoke': ['Hello', 'Adele'],
+    'Adele - Hello (Femal Version)': ['Hello', 'Adele'],
+    'Adele - Hello Backing Track No Vocals': ['Hello', 'Adele'],
+    // Songs that are really called that keep their names.
+    'Creed - Higher (Karaoke Version)': ['Higher', 'Creed'],
+    'Steve Winwood - Higher Love (Lower Key Karaoke)': ['Higher Love', 'Steve Winwood'],
+    'Keith Urban - Female (Karaoke)': ['Female', 'Keith Urban'],
+    'Keith Urban - Female Karaoke': ['Female', 'Keith Urban'],
+    'Ally Brooke - Low Key (Karaoke)': ['Low Key', 'Ally Brooke'],
+    'Alicia Keys - No One Karaoke': ['No One', 'Alicia Keys'],
+    'BABYMETAL - Karate (Karaoke)': ['Karate', 'BABYMETAL'],
+    'Coldplay - Higher Power Karaoke': ['Higher Power', 'Coldplay'],
+    'Moby - Flower Karaoke': ['Flower', 'Moby'],
+    "Shania Twain - Man! I Feel Like a Woman! (Karaoke)": ['Man! I Feel Like a Woman!', 'Shania Twain'],
+    'Boys Like Girls - The Great Escape Karaoke': ['The Great Escape', 'Boys Like Girls'],
+    'Carole King - Tapestry Karaoke': ['Tapestry', 'Carole King'],
+    'Cyndi Lauper - Girls Just Want to Have Fun Karaoke': ['Girls Just Want to Have Fun', 'Cyndi Lauper'],
+    'Tones and I - Dance Monkey (Karaoke)': ['Dance Monkey', 'Tones and I'],
+    'Beyoncé - Déjà Vu (Karaoke)': ['Déjà Vu', 'Beyoncé'],
+    'The Buggles - Video Killed the Radio Star (Karaoke)': ['Video Killed the Radio Star', 'The Buggles']
   };
   for (const [raw, [title, artist]] of Object.entries(cases)) assert.deepEqual(splitTitle(raw), { title, artist }, raw);
 });
@@ -215,6 +284,22 @@ test('pasted links work without a key and say why a video is refused', async () 
   await assert.rejects(youtube.lookup('https://example.com'), /doesn't look like/);
 });
 
+test('with a key, pasted links that are too long or blocked are refused', async () => {
+  const youtube = new YouTube({ key: 'k', fetch: fakeYouTube().fetch });
+  assert.equal((await youtube.lookup('https://youtu.be/aaaaaaaaaa4')).seconds, 245);
+  await assert.rejects(youtube.lookup('https://youtu.be/aaaaaaaaaa6'), /longer than 12 minutes/);
+  await assert.rejects(youtube.lookup('https://youtu.be/aaaaaaaaaa5'), /can't play outside YouTube/);
+});
+
+test('playlist matches survive when YouTube searches run out', async () => {
+  const fake = fakeYouTube();
+  const fetch = (url, ...rest) => (String(url).includes('/search?') ? new Response(JSON.stringify({ error: { errors: [{ reason: 'quotaExceeded' }] } }), { status: 403 }) : fake.fetch(url, ...rest));
+  const library = new Library({ youtube: new YouTube({ key: 'k', fetch }), channels: ['good'] });
+  const { songs, more } = await library.search('jolene', {});
+  assert.deepEqual([songs.map((item) => item.title), more], [['Jolene'], true]);
+  await assert.rejects(library.search('brightside', {}), /used up/);
+});
+
 test('playlists leave out channels and videos that cannot be embedded', async () => {
   const { fetch, calls } = fakeYouTube();
   const library = new Library({ youtube: new YouTube({ key: 'k', fetch }), channels: ['good', 'blocked', '@gone'] });
@@ -255,4 +340,48 @@ test('picks the Wi-Fi address over a VPN', () => {
   const ip = (address, internal = false) => [{ family: 'IPv4', address, internal }];
   assert.equal(wifiAddress({ lo0: ip('127.0.0.1', true), utun3: ip('10.8.0.2'), en0: ip('192.168.1.20') }), '192.168.1.20');
   assert.equal(wifiAddress({ lo0: ip('127.0.0.1', true) }), null);
+});
+
+test('one window plays the songs, and a watching window cannot take over by itself', () => {
+  const { rooms, code, host } = party();
+  const screen = (id, started) => host('screen', { screen: id, started, held: false });
+  screen('tv', true);
+  screen('laptop', false);
+  assert.equal(rooms.view(code).screen.id, 'tv');
+  screen('laptop', true);
+  assert.equal(rooms.view(code).screen.id, 'laptop');
+  rooms.screenGone(code, 'tv');
+  assert.equal(rooms.view(code).screen.id, 'laptop');
+  rooms.screenGone(code, 'laptop');
+  assert.equal(rooms.view(code).screen, null);
+});
+
+test('songs removed from two devices can both come back, once', () => {
+  const { rooms, code, host: act } = party();
+  const [a, b] = rooms.view(code).queue;
+  const host = (action, id) => act(action, { id });
+  host('remove', a.id);
+  host('remove', b.id);
+  host('undo', a.id);
+  host('undo', b.id);
+  assert.equal(rooms.view(code).queue.length, 3);
+  assert.throws(() => host('undo', a.id), { status: 409 });
+});
+
+test('a channel YouTube fails to answer for keeps its old playlists and is tried again within the hour', async () => {
+  let now = 1;
+  let down = false;
+  const { fetch, calls } = fakeYouTube();
+  const youtube = new YouTube({ key: 'k', fetch: (url, options) => (down && url.includes('forHandle=%40b') ? Promise.reject(new Error('timeout')) : fetch(url, options)) });
+  const library = new Library({ youtube, channels: ['@a', '@b'], now: () => now });
+  const settle = async () => { await library.playlists({}); await new Promise((done) => setTimeout(done, 20)); return (await library.playlists({})).length; };
+  assert.equal(await settle(), 4);
+  down = true;
+  now += 25 * 60 * 60 * 1000;
+  assert.equal(await settle(), 4);
+  down = false;
+  now += 61 * 60 * 1000;
+  const before = calls.length;
+  await settle();
+  assert.ok(calls.length > before);
 });

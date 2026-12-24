@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pitch, Please host screen</title>
 <link rel="icon" href="/icon.svg">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Righteous&display=swap">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body class="host">
 <main id="start" hidden>
-  <h1>Pitch, Please</h1>
-  <p style="font-size:22px">Put this screen on your TV. Guests scan a code, pick a song and get in line.</p>
+  <h1 class="brand"><img src="/logo.svg" alt="Pitch, Please" width="1281" height="350"></h1>
+  <p>Put this on your TV. Guests scan to sing.</p>
   <form id="create">
     <label>Party name (optional)<input id="party-name" maxlength="40" autocomplete="off" placeholder="Daniel's party"></label>
     <button class="main" id="open" style="min-height:62px;font-size:21px">Start the party</button>
@@ -28,37 +28,27 @@
         <p id="p-title" class="show"></p>
         <p id="p-artist"></p>
         <p id="p-singer"></p>
-        <button class="main" id="play-next">Start the song</button>
-      </div>
-      <div id="fix" hidden>
-        <div id="fix-ask">
-          <p id="f-title" class="show"></p>
-          <p id="f-singer"></p>
-          <div class="choices"><button class="main" id="f-find">Find a replacement</button><button class="line" id="f-skip">Skip the song</button></div>
-          <button id="f-cancel">Keep playing this video</button>
-        </div>
-        <div id="fix-find">
-          <div class="top"><h2>Pick a replacement</h2><button class="line" id="f-back">Back</button></div>
-          <form id="f-form"><input id="f-q" autocomplete="off"><button class="main">Go</button></form>
-          <div id="f-results" aria-live="polite"></div>
-          <button class="line" id="f-phone"></button>
-        </div>
+        <p id="p-count" role="timer" hidden></p>
+        <div class="choices"><button class="main" id="play-next">Start the song</button><button class="line" id="hold" hidden>Wait</button></div>
       </div>
     </div>
     <div id="now" hidden>
-      <div><p id="n-title" class="show"></p><p id="n-artist"></p><p id="n-singer"></p></div>
+      <div id="progress" aria-hidden="true"><i id="played"></i></div>
+      <div class="playing"><img id="n-art" class="art" alt=""><div><p id="n-title" class="show"></p><p id="n-artist"></p><p id="n-singer"></p></div></div>
       <div class="controls" id="controls">
         <button id="toggle" aria-label="Pause"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path id="toggle-icon" d="M6 4H10V20H6ZM14 4H18V20H14Z"/></svg></button>
-        <button id="finish" aria-label="Skip to the next song"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4L15 12L4 20ZM17 4H20V20H17Z"/></svg></button>
+        <button id="finish">Skip song</button>
+        <button class="danger" id="end" hidden>End the party</button>
       </div>
     </div>
   </div>
   <aside id="side">
-    <div class="top"><h2>Up next</h2><button class="line" id="edit" aria-pressed="false">Edit</button></div>
+    <div class="top"><h2>Up next</h2><div class="tools"><button class="line" id="phone" hidden>Use my phone</button><button class="line" id="edit" aria-pressed="false">Edit</button></div></div>
     <ol class="songs" id="queue"></ol>
     <div id="undo" role="status" hidden><span id="undo-text"></span><button id="undo-button">Undo</button></div>
-    <div id="manage" hidden><button class="line" id="blocked">Video won't play</button><button class="danger" id="end">End the party</button></div>
-    <div id="scan"><img id="qr" alt="QR code that opens the party on a phone"><div><span>Join now</span><b id="room-code"></b><small id="address"></small></div></div>
+    <div id="scan"><div><span>Join now</span><b id="room-code"></b></div><img id="qr" alt="QR code that opens the party on a phone"><small>Or go to <b id="address"></b></small></div>
+    <div id="pair" hidden><div><span>Host only</span><small>Scan with your own phone<br>to run the party from it.<br>Works once, for 2 minutes.</small></div><div id="pair-qr"></div></div>
+    <img id="mark" src="/mark.svg" alt="Pitch, Please" width="1201" height="182">
   </aside>
 </main>
 <div class="toast" id="toast" role="alert" hidden></div>
