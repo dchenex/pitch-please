@@ -9,7 +9,7 @@ body { margin: 0; font: 16px/1.4 Figtree, system-ui, sans-serif; color: var(--in
 .brand img { display: block; width: 108%; max-width: none; height: auto; margin: -4% 0 -3% -4%; }
 /* Righteous has one weight, so browsers must not fake a bolder one. */
 :root { font-synthesis: none; }
-h1, h2, .big, .show, .main, .line, .danger, #finish, #edit, #undo button, #p-count, #room-code, #scan span,
+h1, h2, .big, .show, .main, .line, .danger, #finish, #edit, #undo button, #n-count, #room-code, #scan span,
 .songs b, #results b { font-family: Righteous, Figtree, system-ui, sans-serif; letter-spacing: 0; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 34px; font-weight: 600; line-height: 1.1; }
@@ -151,7 +151,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 #p-artist { font-size: clamp(24px, 2.8vw, 50px); font-weight: 400; line-height: 1.15; }
 #p-lead { font-size: clamp(16px, 1.3vw, 22px); }
 #p-singer { font-size: clamp(16px, 1.3vw, 22px); }
-#p-count { font-size: clamp(22px, 2.2vw, 40px); font-weight: 600; font-variant-numeric: tabular-nums; }
+#n-count { font-size: clamp(28px, 3vw, 56px); font-weight: 600; font-variant-numeric: tabular-nums; }
 #p-note { background: rgb(0 0 0 / .4); border-radius: 12px; padding: 12px 18px; }
 #now { position: relative; padding-top: 18px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px 24px; min-height: 108px; }
 #now > .playing { flex: 1 1 320px; min-width: 0; display: flex; align-items: flex-start; gap: 18px; }
@@ -169,7 +169,8 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 .controls button { width: 60px; min-height: 60px; padding: 0; border-radius: 50%; }
 #finish { background: #FFB870; color: #111; }
 .controls { flex: none; margin-left: auto; }
-.controls #finish, .controls #end { width: 124px; padding: 0; font-size: 16px; border-radius: 30px; white-space: nowrap; }
+#n-count { align-self: center; margin-right: 14px; white-space: nowrap; }
+.controls #finish, .controls #end, .controls #wait { width: 124px; padding: 0; font-size: 16px; border-radius: 30px; white-space: nowrap; }
 .controls #toggle:hover { background: rgb(255 255 255 / .14); }
 #side { display: flex; flex-direction: column; gap: 20px; }
 #scan { margin-top: auto; text-align: right; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }

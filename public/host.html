@@ -29,8 +29,7 @@
         <p id="p-title" class="show"></p>
         <p id="p-artist"></p>
         <p id="p-singer"></p>
-        <p id="p-count" role="timer" hidden></p>
-        <div class="choices"><button class="main" id="play-next">Start the song</button><button class="line" id="hold" hidden>Wait</button></div>
+        <div class="choices"><button class="main" id="play-next">Start the song</button><button class="line" id="hold" hidden>Resume countdown</button></div>
       </div>
     </div>
     <div id="progress" aria-hidden="true"><i id="played"></i></div>
@@ -38,6 +37,8 @@
     <div id="now" hidden>
       <div class="playing"><img id="n-art" class="art" alt=""><div><p id="n-title" class="show"></p><p id="n-artist"></p><p id="n-singer"></p></div></div>
       <div class="controls" id="controls">
+        <p id="n-count" role="timer" hidden></p>
+        <button class="line" id="wait" hidden>Wait</button>
         <button id="toggle" aria-label="Pause"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path id="toggle-icon" d="M6 4H10V20H6ZM14 4H18V20H14Z"/></svg></button>
         <button id="finish">Skip song</button>
         <button class="danger" id="end" hidden>End the party</button>
