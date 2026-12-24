@@ -100,7 +100,8 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
 #party { min-height: 100%; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 14vw, 280px); gap: 24px; transition: grid-template-columns .25s; }
 /* While editing, the video gives some room to the line and its buttons. */
 #party.editing { grid-template-columns: minmax(0, 1fr) clamp(360px, 27vw, 500px); }
-#party.editing .songs li { flex-wrap: nowrap; }
+#party.editing .songs li { flex-wrap: nowrap; padding: 4px 0; }
+#party.editing #side { gap: 12px; }
 #party.editing .songs li > div:first-child { flex: 1 1 0; }
 #left { width: min(100%, (100dvh - 162px) * 16 / 9); min-width: min(100%, 420px); margin-inline: auto; display: flex; flex-direction: column; gap: 14px; }
 #screen { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
@@ -139,7 +140,9 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
 #n-singer { font-size: 16px; opacity: .85; margin-top: 2px; }
 .controls { display: flex; gap: 6px; }
 .controls button { width: 60px; min-height: 60px; padding: 0; border-radius: 50%; }
-.controls button:hover { background: rgb(255 255 255 / .14); }
+#finish { width: auto; min-width: 150px; padding: 0 24px; border-radius: 30px; background: #8A5A1C; }
+#finish.asking { background: #C62828; }
+.controls #toggle:hover { background: rgb(255 255 255 / .14); }
 #side { display: flex; flex-direction: column; gap: 20px; }
 #scan { margin-top: auto; display: flex; align-items: center; gap: 14px; }
 #scan img { display: block; width: 92px; flex: none; aspect-ratio: 1; border-radius: 8px; }
@@ -152,8 +155,10 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
 #side h2 { font-size: 18px; font-weight: 500; }
 #side .top button { min-height: 44px; padding: 0 14px; margin-right: -14px; background: none; font-weight: 500; }
 .host .songs { padding: 0; flex: 1 1 0; min-height: 160px; overflow-y: auto; margin-top: -12px; }
-.host .songs li { border: 0; flex-wrap: wrap; gap: 8px 12px; padding: 10px 0; }
+.host .songs li { border: 0; flex-wrap: wrap; gap: 8px 12px; padding: 5px 0; }
 .host .songs li > div:first-child { flex: 1 1 150px; }
+/* One line each, so at least five songs fit even on a small laptop. */
+.host .songs li b, .host .songs li span, .host .songs li small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .host .songs b { font-size: 20px; line-height: 1.2; }
 .host .songs span { font-size: 17px; }
 .host .songs small { font-size: 14px; color: inherit; }

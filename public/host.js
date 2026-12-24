@@ -12,6 +12,7 @@ let canSearch = false;
 let fixing = null; // 'ask' or 'find' while the host deals with a video that won't play
 let fixId = null;
 let turn = 0;
+let asked = null; // the song the skip button is about
 let starting = Promise.resolve(); // settles once the server knows which song is on
 
 const send = (action, extra = {}) => api(`rooms/${host.code}/host`, { token: host.hostToken, body: { action, ...extra } })
@@ -112,6 +113,7 @@ function render() {
   $('controls').hidden = Boolean(fixing);
   $('video').style.visibility = live && !fixing ? 'visible' : 'hidden';
   $('now').hidden = !live;
+  if (asked !== (live && now.id)) { asked = live && now.id; resetSkip(); } // never carry a "sure?" over to the next song
   if (live) {
     text('n-title', now.title);
     text('n-artist', now.artist);
@@ -135,8 +137,9 @@ function render() {
   $('blocked').hidden = !live || Boolean(fixing);
   const focus = document.activeElement?.dataset?.key;
   $('queue').replaceChildren(...queue.map((item, i) => el('li', {},
-    el('div', {}, el('b', {}, item.title), item.artist ? el('span', {}, item.artist) : null,
-      el('small', {}, item.blocked ? `${item.singer}, picking another video` : item.singer)),
+    el('div', { title: [item.title, item.artist, item.singer].filter(Boolean).join(', ') }, el('b', {}, item.title),
+      item.artist && !editing ? el('span', {}, item.artist) : null,
+      el('small', {}, item.blocked ? `${item.singer}, picking another video` : editing && item.artist ? `${item.singer} · ${item.artist}` : item.singer)),
     editing ? el('div', { className: 'moves' },
       move('up', 'M9 16V3M3 9L9 3L15 9', `Move ${item.title} up`, i === 0, () => send('move', { id: item.id, index: i - 1 })),
       move('down', 'M9 2V15M3 9L9 15L15 9', `Move ${item.title} down`, i === queue.length - 1, () => send('move', { id: item.id, index: i + 1 })),
@@ -166,7 +169,6 @@ $('play-next').onclick = () => {
   starting = sent.catch(() => { if (playingId === song.id) stop(); render(); });
 };
 $('toggle').onclick = () => { if (playerReady) room.playing ? player.pauseVideo() : player.playVideo(); };
-$('finish').onclick = () => room.now && quiet(send('finish', { id: room.now.id }));
 
 /* When a video won't play: another version, or on to the next singer */
 
@@ -239,18 +241,28 @@ async function replace({ videoId, title, artist }) {
 
 $('edit').onclick = () => { editing = !editing; removed = null; render(); };
 $('undo-button').onclick = () => { const { id } = removed; removed = null; quiet(send('undo', { id })); render(); };
-let sure = 0;
-$('end').onclick = () => {
-  if (Date.now() - sure > 4000) {
-    sure = Date.now();
-    $('end').textContent = 'Are you sure?';
-    setTimeout(() => { $('end').textContent = 'End the party'; }, 4000);
-    return;
-  }
-  api(`rooms/${host.code}/end`, { token: host.hostToken, body: {} }).then(leave, (error) => {
-    if (error.status === 404) leave(); else say(error.message);
-  });
-};
+/** The first press asks, and a second one within four seconds does it. */
+function confirmed(button, work) {
+  const words = button.textContent;
+  let timer = null;
+  const reset = () => {
+    clearTimeout(timer);
+    timer = null;
+    button.textContent = words;
+    button.classList.remove('asking');
+  };
+  button.onclick = () => {
+    if (timer) { reset(); return work(); }
+    button.textContent = 'Are you sure?';
+    button.classList.add('asking');
+    timer = setTimeout(reset, 4000);
+  };
+  return reset;
+}
+const resetSkip = confirmed($('finish'), () => room.now && quiet(send('finish', { id: room.now.id })));
+confirmed($('end'), () => api(`rooms/${host.code}/end`, { token: host.hostToken, body: {} }).then(leave, (error) => {
+  if (error.status === 404) leave(); else say(error.message);
+}));
 function leave() {
   store.drop('pp-host');
   location.reload();
