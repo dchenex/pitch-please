@@ -1,6 +1,6 @@
 // The host's phone. Songs are moved and skipped on the server; anything about the player is
 // asked of the big screen, which is the only place a video plays.
-import { $, api, appear, confirmed, coverFor, el, follow, glide, ICONS, iconButton, latestOf, store, sung } from './common.js';
+import { $, api, appear, confirmed, coverFor, el, follow, glide, ICONS, iconButton, latestOf, recapOf, store, sung } from './common.js';
 
 let host = store.get('pp-remote');
 let room = null;
@@ -91,6 +91,8 @@ confirmed($('end'), () => api(`rooms/${host.code}/end`, { token: host.hostToken,
 function over() {
   store.drop('pp-remote');
   off('That party has ended. Thanks for hosting!');
+  $('recap').href = `/${host.code}`;
+  recapOf(host.code).then((recap) => { $('recap').hidden = !recap; });
 }
 
 async function open() {

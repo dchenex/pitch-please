@@ -6,17 +6,21 @@
 <meta name="theme-color" content="#111111">
 <title>Host controls</title>
 <link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Righteous&display=swap">
 <link rel="stylesheet" href="/app.css">
+<link rel="modulepreload" href="/remote.js">
+<link rel="modulepreload" href="/common.js">
 </head>
 <body class="guest remote">
 <main>
 <section id="off" hidden>
-  <div class="pad grow" style="padding-top:18dvh"><img class="icon" src="/icon.svg" alt="Pitch, Please" width="40" height="40"><h1>Host controls</h1><p id="off-text" style="font-size:18px"></p></div>
+  <div class="pad grow" style="padding-top:18dvh"><img class="icon" src="/icon.svg" alt="Pitch, Please" width="40" height="40"><h1>Host controls</h1><p id="off-text" style="font-size:18px"></p><a class="button main" id="recap" hidden>See what everyone sang</a></div>
 </section>
 <section id="on" hidden>
   <div class="pad grow">
-    <div class="top"><img class="icon" src="/icon.svg" alt="Pitch, Please" width="40" height="40"><div class="grow"><h2>Host controls</h2><p id="where" class="where"></p></div><a class="button line" id="sing">Add a song</a></div>
+    <div class="top"><img class="icon" src="/icon.svg" alt="Pitch, Please" width="40" height="40"><div class="grow"><h1>Host controls</h1><p id="where" class="where"></p></div><a class="button line" id="sing">Add a song</a></div>
     <div id="card">
       <p id="lead"></p>
       <div class="playing"><img id="art" class="art" alt=""><div><p id="title" class="big"></p><p id="artist" class="mid"></p><p id="singer"></p></div></div>

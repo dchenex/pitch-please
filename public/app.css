@@ -19,6 +19,8 @@ h1, h2, .big, .show, .main, .line, .danger, #finish, #edit, #undo button, #n-cou
 .songs b, #results b { font-family: Righteous, Figtree, system-ui, sans-serif; letter-spacing: 0; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 34px; font-weight: 600; line-height: 1.1; }
+/* Read out by screen readers only. */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 button, input, .button { font: inherit; color: inherit; }
 button, .button { cursor: pointer; min-height: 52px; padding: 0 20px; border: 0; border-radius: 12px; font-weight: 600; background: none; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:disabled { opacity: .35; cursor: default; }
@@ -256,6 +258,26 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 #pair-qr { flex: none; width: 122px; }
 #pair-qr svg { display: block; border-radius: 8px; }
 
+/* What everyone sang, once the party is over */
+#wrap { height: 100dvh; padding: 40px 48px 32px; display: flex; flex-direction: column; gap: 28px; }
+#wrap header, #wrap footer { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+#wrap h1 { font-size: clamp(40px, 5vw, 92px); }
+#w-name { font: 400 clamp(20px, 1.8vw, 32px)/1.2 Righteous, Figtree, system-ui, sans-serif; }
+#w-count { margin-top: 6px; font-size: clamp(18px, 1.5vw, 26px); }
+#again { flex: none; min-height: 62px; padding: 0 28px; font-size: 20px; }
+#wrap footer img { width: 204px; height: auto; }
+#wrap .songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(280px, 21vw)), 1fr)); align-content: start; gap: 14px 28px; margin: 0; }
+#wrap .songs li { gap: 16px; }
+#wrap .art { width: clamp(76px, 6vw, 116px); border-radius: 10px; }
+#wrap .songs b { font-size: clamp(19px, 1.5vw, 28px); }
+#wrap .songs span { font-size: clamp(16px, 1.15vw, 22px); }
+#wrap .songs small { font-size: clamp(15px, 1.05vw, 20px); }
+@media (max-width: 900px) {
+  #wrap { height: auto; min-height: 100dvh; padding: 24px 20px; }
+  #wrap header { flex-direction: column; align-items: stretch; }
+  #wrap footer { margin-top: auto; }
+}
+
 /* The host's phone */
 .remote #card { display: grid; gap: 14px; padding: 18px; border-radius: 18px; background: var(--quiet); }
 .remote #card .line { background: rgb(255 255 255 / .1); }
@@ -264,7 +286,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 .remote #art { width: 84px; border-radius: 10px; }
 .remote .big { font-size: 26px; line-height: 1.15; }
 .remote .mid { font-size: 18px; }
-.remote h2 { font-size: 22px; }
+.remote h2, .remote .top h1 { font-size: 22px; line-height: normal; }
 .remote .where, .remote #lead, .remote #hint { color: var(--soft); font-size: 15px; }
 .remote #finish { min-height: 54px; border-radius: 14px; }
 .remote #sing { min-height: 44px; padding: 0 16px; }
@@ -284,8 +306,8 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 .guest .main.chosen::before { opacity: 0; }
 .guest #spot.yours { color: inherit; border: 2px solid transparent; background: var(--logo) border-box; --face: #262626; }
 /* Every row has the same box, so a border around one moves nothing. */
-#l-list { display: grid; gap: 6px; }
-#l-list li { margin: 0 -14px; padding: 12px; border: 2px solid transparent; border-radius: 16px; }
+:is(#l-list, #r-list) { display: grid; gap: 6px; }
+:is(#l-list, #r-list) li { margin: 0 -14px; padding: 12px; border: 2px solid transparent; border-radius: 16px; }
 .guest .songs .yours { background: var(--logo) border-box; --face: var(--paper); }
 /* A gradient ring around the song being tapped. */
 #results button { position: relative; isolation: isolate; }

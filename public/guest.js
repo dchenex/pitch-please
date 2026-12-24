@@ -1,4 +1,4 @@
-import { $, api, appear, confirmed, coverFor, el, follow, glide, ICONS, iconButton, latestOf, pause as wait, store, sung, dock } from './common.js';
+import { $, api, appear, confirmed, coverFor, el, follow, glide, ICONS, iconButton, latestOf, pause as wait, recapOf, saveRecap, store, sung, dock } from './common.js';
 
 const code = location.pathname.slice(1).toUpperCase();
 const key = `pp-guest-${code}`;
@@ -10,6 +10,7 @@ const IDEAS = [
 ];
 let me = code ? store.get(key) : null;
 let room = null;
+let over = false; // the party has ended, and only its recap is left
 $('to-host').hidden = !code || store.get('pp-remote')?.code !== code;
 let picking = null; // 'find' or 'confirm' while the guest is choosing
 let adding = false; // a song is on its way to the line
@@ -46,7 +47,7 @@ function show(id) {
   for (const section of document.querySelectorAll('section')) section.hidden = section.id !== id;
   if (shown !== id) {
     scrollTo(0, 0);
-    const steps = ['welcome', 'find', 'confirm', 'line'];
+    const steps = ['welcome', 'find', 'confirm', 'line', 'recap'];
     $(id).style.setProperty('--from', steps.indexOf(id) < steps.indexOf(shown) ? '-28px' : '28px'); // back comes from the left
   }
   shown = id;
@@ -77,7 +78,7 @@ function goBack() {
 addEventListener('popstate', goBack);
 
 function render() {
-  if (!room) return;
+  if (!room || over) return;
   if (!me) {
     $('where').textContent = `You're at ${room.name || 'the party'}. Room\u00a0${room.code}.`;
     $('join').hidden = false;
@@ -450,6 +451,23 @@ $('submit').onclick = () => tap($('submit'), async () => {
   return view;
 }, (message) => problem($('confirm-bad'), message));
 
+/** The party has ended. Shows what everyone sang, with this guest's own songs marked. */
+async function finale() {
+  const recap = await recapOf(code);
+  if (!recap) return false;
+  over = true;
+  $('to-host').hidden = true;
+  $('welcome-top').hidden = true;
+  $('r-name').textContent = recap.name;
+  $('r-count').textContent = `${count(recap.songs.length)} tonight. Thanks for singing!`;
+  $('r-list').replaceChildren(...recap.songs.map((song) => el('li', { className: song.guestId === me?.id ? 'yours' : '' },
+    el('img', { className: 'art', src: coverOf(song), alt: '', loading: 'lazy', onerror: (event) => event.target.classList.add('none') }),
+    el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer)))));
+  $('r-save').onclick = () => saveRecap(recap);
+  show('recap');
+  return true;
+}
+
 async function begin() {
   if (!code) {
     $('enter').hidden = false;
@@ -458,6 +476,7 @@ async function begin() {
   }
   while (!room) {
     try { room = await api(`rooms/${code}`); } catch (error) {
+      if (error.status === 404 && await finale()) return;
       if (error.status) {
         $('enter').hidden = false;
         return problem($('code-bad'), error.message);
@@ -471,6 +490,10 @@ async function begin() {
   }
   if (me) { ideas(); loadShelves(); }
   render();
-  follow(code, (view) => { room = latestOf(room, view); render(); }, () => { store.drop(key); location.replace('/?over'); });
+  follow(code, (view) => { room = latestOf(room, view); render(); }, async () => {
+    if (await finale()) return;
+    store.drop(key);
+    location.replace('/?over');
+  });
 }
 begin();
