@@ -103,6 +103,24 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
 #video { position: absolute; inset: 0; }
 #video iframe { display: block; width: 100%; height: 100%; border: 0; }
 #panel { position: absolute; inset: 0; padding: 5%; background: var(--panel); transition: background-color .8s; display: flex; flex-direction: column; justify-content: safe center; align-items: flex-start; gap: 12px; overflow: auto; }
+#fix { position: absolute; inset: 0; padding: 4%; background: var(--panel); overflow: auto; }
+#fix > div { min-height: 100%; display: flex; flex-direction: column; gap: 14px; }
+#fix-ask { justify-content: center; align-items: flex-start; }
+#fix-find { align-items: stretch; }
+#fix-find h2 { font-size: 26px; font-weight: 600; }
+#f-title { font-size: clamp(28px, 3.8vw, 68px); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
+#f-form { display: flex; gap: 8px; }
+#f-form button { flex: none; }
+.choices { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.choices button { min-height: 62px; padding: 0 28px; font-size: 21px; }
+#f-cancel { padding: 0; }
+#f-results { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); align-content: start; gap: 10px 18px; }
+#f-results button { justify-content: flex-start; gap: 12px; padding: 6px; min-height: 66px; text-align: left; font-weight: 400; }
+#f-results button:hover { background: rgb(255 255 255 / .14); }
+#f-results img { width: 96px; flex: none; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: rgb(0 0 0 / .3); }
+#f-results b, #f-results small { display: block; }
+#f-results b { font-weight: 600; line-height: 1.25; }
+#f-phone { align-self: flex-start; }
 #panel .show { font-size: clamp(34px, 5.4vw, 100px); font-weight: 600; line-height: 1.04; letter-spacing: -.03em; }
 #panel .show.long { font-size: clamp(28px, 3.8vw, 68px); }
 #p-artist { font-size: clamp(24px, 2.8vw, 50px); font-weight: 400; line-height: 1.15; }
@@ -143,7 +161,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
   #party { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; }
   .host .songs { flex: none; overflow: visible; }
   /* Between songs the panel may grow, so the start button is never cut off. */
-  #screen:has(#panel:not([hidden])) { aspect-ratio: auto; }
-  #panel { position: relative; min-height: 56vw; padding: 24px; }
+  #screen:has(#panel:not([hidden]), #fix:not([hidden])) { aspect-ratio: auto; }
+  #panel, #fix { position: relative; min-height: 56vw; padding: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

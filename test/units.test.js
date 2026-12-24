@@ -91,6 +91,23 @@ test('a video that will not play is skipped and its singer keeps the front spot'
   assert.equal(view().notice, null);
 });
 
+test('the host can swap a video that will not play, or skip the song', () => {
+  const { rooms, code, guests, host, view } = party();
+  const id = view().nextId;
+  host('start', { id });
+  assert.throws(() => rooms.host(code, guests[0].token, { action: 'replace', id, ...song(7) }), { status: 403 });
+  host('replace', { id, ...song(7) });
+  const { now } = view();
+  assert.deepEqual([now.title, now.singer, now.videoId, view().playing], ['Song 7', 'Ana', song(7).videoId, true]);
+  assert.notEqual(now.id, id); // so a late "blocked" about the old video does nothing
+  host('blocked', { id });
+  assert.equal(view().now.title, 'Song 7');
+  host('skip', { id: now.id });
+  assert.equal(view().now, null);
+  assert.deepEqual(titles(view()), ['Song 1', 'Song 2']);
+  assert.deepEqual(rooms.get(code).failed, [song(0).videoId, song(7).videoId]);
+});
+
 test('guests can let one person go first, and leave', () => {
   const { rooms, code, guests, view } = party();
   rooms.yield(code, guests[0].token);
