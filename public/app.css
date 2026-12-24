@@ -202,6 +202,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 #undo button { flex: none; min-height: 44px; }
 .host .toast { left: 32px; right: auto; }
 #manage > button { flex: auto; padding-inline: 10px; white-space: nowrap; }
+#blocked { font-size: 14px; }
 #side .tools { display: flex; }
 #pair { margin-top: auto; text-align: right; display: flex; align-items: center; gap: 14px; }
 #pair > div:first-child { flex: 1; }
