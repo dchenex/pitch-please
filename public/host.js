@@ -1,5 +1,5 @@
 import { $, api, appear, confirmed, el, follow, glide, ICONS, iconButton, coverFor, latestOf, loadYouTube, pause, pop, store } from './common.js';
-import { videoShades } from './color.js';
+import { pictureShades } from './color.js';
 
 let host = store.get('pp-host');
 let room = null;
@@ -89,11 +89,11 @@ function stop() {
 
 let colorFor = null;
 async function paint(song) {
-  const videoId = song?.videoId ?? null;
-  if (videoId === colorFor) return;
-  colorFor = videoId;
-  const colors = videoId ? await videoShades(videoId) : null;
-  if (colorFor !== videoId) return;
+  const picture = song ? coverOf(song) : null;
+  if (picture === colorFor) return;
+  colorFor = picture;
+  const colors = picture ? await pictureShades(picture) : null;
+  if (colorFor !== picture) return;
   const set = (name, rgb) => (rgb ? document.body.style.setProperty(name, `rgb(${rgb.join(' ')})`) : document.body.style.removeProperty(name));
   set('--page', colors?.page);
   set('--panel', colors?.panel);
@@ -191,6 +191,7 @@ $('play-next').onclick = () => {
   const song = room.now ?? room.queue.find((item) => item.id === room.nextId);
   if (!song) return;
   started = true;
+  try { audio ??= new AudioContext(); quiet(audio.resume()); } catch { /* no beeps, then */ } // sound needs a click first
   start(song);
   report();
 };
@@ -201,14 +202,34 @@ $('hold').onclick = () => hold(!held);
 const coverOf = (song) => coverFor(host.code, song);
 const sleeve = (song) => el('img', { className: 'art', src: coverOf(song), alt: '', onerror: (event) => event.target.classList.add('none') });
 
+let audio;
+/** The beep of a film's countdown leader: a clean 1000 Hz tone, cut short. */
+function beep() {
+  if (audio?.state !== 'running') return;
+  const at = audio.currentTime;
+  const tone = new OscillatorNode(audio, { frequency: 1000 });
+  const volume = new GainNode(audio, { gain: 0 });
+  volume.gain.setValueAtTime(0, at);
+  volume.gain.linearRampToValueAtTime(.2, at + .004); // the tiny ramps keep it from clicking
+  volume.gain.setValueAtTime(.2, at + .08);
+  volume.gain.linearRampToValueAtTime(0, at + .086);
+  tone.connect(volume).connect(audio.destination);
+  tone.start(at);
+  tone.stop(at + .09);
+}
+
 /** Between songs: counts down for the next singer, and starts over if someone else is next. */
 function countdown(next) {
   if (!started || held || pending || room.now || !next) count = null;
   else if (count?.id !== next.id) count = { id: next.id, until: Date.now() + COUNTDOWN * 1000 };
   $('p-count').hidden = !count;
-  if (count) {
+  if (!count) $('p-count').textContent = '';
+  else {
     const words = `Starts in ${Math.max(1, Math.ceil((count.until - Date.now()) / 1000))}`;
-    if ($('p-count').textContent !== words) pop($('p-count'));
+    if ($('p-count').textContent !== words) {
+      pop($('p-count'));
+      if (words !== 'Starts in 1') beep(); // the last second is silent, like on a film set before "action"
+    }
     $('p-count').textContent = words;
   }
   $('hold').hidden = !started || Boolean(room.now) || !next;
@@ -219,7 +240,7 @@ setInterval(() => {
   const next = room.queue.find((item) => item.id === room.nextId);
   if (next && next.id === count.id && Date.now() >= count.until) start(next);
   else countdown(next);
-}, 200);
+}, 40); // often enough for the beeps to sound even
 /** How far along the song is. YouTube only tells when asked. */
 let measured = null; // the song the bar was last about
 setInterval(() => {

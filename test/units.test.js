@@ -3,7 +3,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { wifiAddress } from '../lib/app.js';
+import { computerName, wifiAddress } from '../lib/app.js';
+import { fillLine } from '../lib/demo.js';
 import { Library } from '../lib/library.js';
 import { Rooms } from '../lib/rooms.js';
 import { splitTitle } from '../lib/titles.js';
@@ -181,6 +182,10 @@ test('finds the video in every kind of link and rejects the rest', () => {
   for (const link of ['', 'hello', `https://evil.com/watch?v=${id}`, `https://youtube.com.evil.com/watch?v=${id}`, 'https://youtu.be/short', 'https://youtube.com/@SingKing']) assert.equal(videoIdFrom(link), null, link);
 });
 
+test('"made popular by" names the artist', () => {
+  assert.deepEqual(splitTitle('All I Want For Christmas Is You (Made Popular By Mariah Carey) [Karaoke Version]'), { title: 'All I Want For Christmas Is You', artist: 'Mariah Carey' });
+});
+
 test('splits karaoke titles into song and artist', () => {
   const cases = {
     "Journey - Don&#39;t Stop Believin&#39; (Karaoke Version)": ["Don't Stop Believin'", 'Journey'],
@@ -250,8 +255,10 @@ test('reads video lengths', () => {
   assert.equal(seconds(undefined), 0);
 });
 
-test('the page is a tad darker than the video and white text stays readable', () => {
-  assert.deepEqual(average([10, 20, 30, 255, 30, 40, 50, 255]), [20, 30, 40]);
+test('the page is a tad darker than the cover and white text stays readable', () => {
+  assert.deepEqual(average([10, 20, 30, 255, 30, 40, 50, 255]).map(Math.round), [20, 30, 40]);
+  const [red, green] = average([200, 20, 20, 255, 0, 0, 0, 255, 255, 255, 255, 255]); // red on a black and white cover
+  assert.ok(red > 150 && green < 60);
   assert.deepEqual(shades([40, 80, 100]), { panel: [40, 80, 100], page: [33, 66, 82] });
   for (const rgb of [[255, 255, 255], [250, 230, 40], [0, 0, 0], [120, 200, 120]]) {
     const { panel, page } = shades(rgb);
@@ -384,4 +391,18 @@ test('a channel YouTube fails to answer for keeps its old playlists and is tried
   const before = calls.length;
   await settle();
   assert.ok(calls.length > before);
+});
+
+test("knows the computer's name on the Wi-Fi", () => {
+  assert.equal(computerName({ platform: 'darwin', run: () => 'My-MacBook\n', host: () => 'mac.lan' }), 'my-macbook.local');
+  assert.equal(computerName({ platform: 'darwin', run: () => { throw new Error('none'); }, host: () => 'mac.lan' }), 'mac.local');
+  assert.equal(computerName({ platform: 'linux', host: () => 'localhost' }), null);
+});
+
+test('the demo only fills an empty line', () => {
+  const rooms = new Rooms();
+  const { code } = rooms.create('Demo');
+  fillLine(rooms, code);
+  fillLine(rooms, code);
+  assert.equal(rooms.view(code).queue.length, 5);
 });

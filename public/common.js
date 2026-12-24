@@ -61,17 +61,20 @@ export function el(tag, props = {}, ...children) {
 
 /** The first press asks, and a second one within four seconds does it. */
 export function confirmed(button, work) {
-  const words = button.textContent;
+  const face = [...button.childNodes]; // words, or an icon
+  const name = button.ariaLabel;
   let timer = null;
   const reset = () => {
     clearTimeout(timer);
     timer = null;
-    button.textContent = words;
+    button.replaceChildren(...face);
+    if (name) button.ariaLabel = name;
     button.classList.remove('asking');
   };
   button.onclick = () => {
     if (timer) { reset(); return work(); }
     button.textContent = 'Are you sure?';
+    if (name) button.ariaLabel = `${name}. Are you sure?`;
     button.classList.add('asking');
     timer = setTimeout(reset, 4000);
   };
@@ -98,7 +101,7 @@ export const loadYouTube = () => (youtube ??= new Promise((resolve, reject) => {
 }));
 
 /* Motion. Nothing moves for people who ask their device for less of it. */
-const still = matchMedia('(prefers-reduced-motion: reduce)');
+export const still = matchMedia('(prefers-reduced-motion: reduce)');
 const EASE = 'cubic-bezier(.2, .8, .2, 1)';
 
 /** Fades something in where it stands, for text and pictures that change in place. */

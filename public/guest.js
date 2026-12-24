@@ -1,4 +1,4 @@
-import { $, api, appear, coverFor, el, follow, glide, ICONS, iconButton, latestOf, loadYouTube, pause as wait, store, sung } from './common.js';
+import { $, api, appear, confirmed, coverFor, el, follow, glide, ICONS, iconButton, latestOf, pause as wait, still, store, sung } from './common.js';
 
 const code = location.pathname.slice(1).toUpperCase();
 const key = `pp-guest-${code}`;
@@ -66,16 +66,16 @@ function render() {
   if (up && !before.up && !adding) {
     picking = null;
     swapping = null;
-    try { navigator.vibrate?.([200, 100, 200]); } catch { /* not allowed until the first tap */ }
+    buzz([200, 100, 200]);
   }
   if (refused && refused.id !== before.refused) { swapping = refused.id; picking = 'find'; }
   if (refused && !entry && !singing && !picking) swapping = refused.id;
   before = { up, refused: refused?.id, songs: songs.map((song) => song.id) };
 
   $('spot').hidden = !singing && !entry && !room.now && !room.queue.length && !room.history.length;
-  if (singing) $('spot-place').textContent = 'On stage';
+  if (singing) $('spot-place').textContent = 'Live';
   else if (entry) $('spot-place').textContent = up || room.queue.indexOf(entry) === 0 ? 'Next' : ordinal(room.queue.indexOf(entry) + 1);
-  else $('spot-place').textContent = 'The line';
+  else $('spot-place').textContent = 'Line';
   $('spot').classList.toggle('yours', Boolean(singing || entry));
   $('spot').setAttribute('aria-label', 'See the line');
   const swap = songs.find((song) => song.id === swapping);
@@ -100,11 +100,14 @@ function render() {
   $('l-song').textContent = about;
   glide($('l-list'))([
     ...(room.now ? [waiting(room.now, 'Singing now')] : []),
-    ...room.queue.map((song) => waiting(song, song.guestId === me.id ? 'You' : song.blocked ? 'Picking again' : ''))
+    ...room.queue.map((song) => waiting(song, song.blocked ? 'Picking again' : ''))
   ]);
   sung(room.history, coverOf);
   show('line');
-  if (fresh) $('l-list').querySelector('.fresh')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const added = fresh && $('l-list').querySelector('.fresh');
+  if (added && flying) land(flying, added);
+  else added?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  flying = null;
 }
 
 /** One song in the line. The guest's own can be changed or taken off. */
@@ -115,13 +118,76 @@ function waiting(song, tag) {
     el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer),
       own ? el('div', { className: 'own' }, el('button', { type: 'button', className: 'line', 'aria-label': `Change ${song.title}`, onclick: () => pick(song.id) }, 'Change')) : null),
     tag ? el('em', {}, tag) : null,
-    own ? iconButton(ICONS.remove, `Take ${song.title} off the line`, false, (event) => tap(event.currentTarget, () => { dropped.add(song.id); return call('leave', { id: song.id }); })) : null);
+    own ? leaving(song) : null);
   row.classList.toggle('yours', song.guestId === me.id);
   row.classList.toggle('fresh', song.id === fresh);
   row.dataset.id = song.id;
   return row;
 }
+function leaving(song) {
+  const button = iconButton(ICONS.remove, `Take ${song.title} off the line`, false);
+  confirmed(button, () => tap(button, () => { dropped.add(song.id); return call('leave', { id: song.id }); }));
+  return button;
+}
 const coverOf = (song) => coverFor(code, song);
+
+/** Makes the phone buzz. iPhones have no way to ask for that, but they tap when a switch flips. */
+function buzz(pattern) {
+  try {
+    if (navigator.vibrate) return void navigator.vibrate(pattern);
+    const flip = el('label', { hidden: true }, el('input', { type: 'checkbox' }));
+    flip.firstChild.setAttribute('switch', '');
+    document.body.append(flip);
+    flip.click();
+    flip.remove();
+  } catch { /* not allowed until the first tap */ }
+}
+
+/** The song card flies from the confirm page to its place in the line, and lands with a burst of color. */
+let flying = null;
+function lift() {
+  if (still.matches) return null;
+  const from = $('confirm').querySelector('.playing');
+  const card = from.cloneNode(true);
+  card.className = 'flying';
+  card.setAttribute('aria-hidden', 'true');
+  for (const node of card.querySelectorAll('[id]')) node.removeAttribute('id');
+  return { card, box: from.getBoundingClientRect() };
+}
+function land({ card, box }, row) {
+  const time = 560;
+  row.scrollIntoView({ block: 'center' });
+  for (const motion of $('line').getAnimations()) motion.finish(); // the page stands still, so the card meets its row
+  const spot = row.querySelector('.art').getBoundingClientRect();
+  Object.assign(card.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width + 28}px` }); // 14px more on each side for its frame
+  document.body.append(card);
+  const size = spot.width / 88;
+  const [x, y] = [spot.left - box.left, spot.top - box.top];
+  row.animate([{ opacity: 0 }, { opacity: 0 }], time);
+  card.animate([
+    { transform: 'none', easing: 'cubic-bezier(.2, .8, .4, 1)' },
+    { transform: 'translateY(-26px) scale(1.05)', offset: .32, easing: 'cubic-bezier(.6, 0, .8, .6)' },
+    { transform: `translate(${x}px, ${y}px) scale(${size})` }
+  ], time).finished.then(() => {
+    card.remove();
+    if (!row.isConnected) return;
+    row.animate([{ transform: 'scale(1.05)' }, { transform: 'scale(.985)', offset: .5 }, {}], { duration: 320, easing: 'ease-out' });
+    burst(row.getBoundingClientRect());
+    buzz([30, 40, 50]);
+  }, () => card.remove());
+}
+function burst({ left, top, width, height }) {
+  for (let i = 0; i < 22; i++) {
+    const [u, v] = i % 2 ? [Math.random(), i % 4 === 1 ? 0 : 1] : [i % 4 ? 0 : 1, Math.random()]; // a point on the border
+    const away = 22 + Math.random() * 40;
+    const angle = Math.atan2((v - .5) * height, (u - .5) * width) + Math.random() - .5;
+    const spark = el('i', { className: 'spark' });
+    Object.assign(spark.style, { left: `${left + u * width}px`, top: `${top + v * height}px`, background: u < .5 ? '#FF4F9A' : '#FFB03A' });
+    document.body.append(spark);
+    spark.animate([{ transform: 'scale(1)' }, { transform: `translate(${Math.cos(angle) * away}px, ${Math.sin(angle) * away}px) scale(0)` }],
+      { duration: 450 + Math.random() * 300, easing: 'cubic-bezier(.1, .7, .3, 1)' }).finished.finally(() => spark.remove());
+  }
+}
 
 /** Flashes a button in the party's colors. Done when the flash is. */
 async function flash(button) {
@@ -224,6 +290,18 @@ function choose(song) {
   naming();
   problem($('confirm-bad'));
   render();
+  straighten(song);
+}
+/** Playlist titles may have the song and artist swapped. Leaves anything the guest typed alone. */
+async function straighten(song) {
+  const { title, artist } = song;
+  if (!title) return;
+  const right = await api(`rooms/${code}/names?${new URLSearchParams({ title, artist, video: song.videoTitle ?? '' })}`, { token: me.token }).catch(() => null);
+  if (!right || (right.title === title && right.artist === artist) || picked !== song || $('song').value !== title || $('artist').value !== artist) return;
+  $('song').value = right.title;
+  $('artist').value = right.artist;
+  naming.quick = true;
+  naming();
 }
 
 /* The video on the confirm page is the real one, so guests can see for themselves that it plays. */
@@ -233,33 +311,37 @@ const verdict = (message) => problem($('c-note'), message);
 function check({ videoId }) {
   if (preview?.videoId === videoId) return;
   endPreview();
-  const mine = preview = { videoId, player: null };
-  const slot = el('div');
+  const mine = preview = { videoId };
   $('shot').style.backgroundImage = `url(https://i.ytimg.com/vi/${videoId}/hqdefault.jpg)`;
-  $('shot').replaceChildren(slot);
   $('submit').disabled = false;
   verdict('Press play to check the video.');
-  loadYouTube().then((YT) => {
+  playerAddress().then((address) => {
     if (preview !== mine) return;
-    const measure = () => { // YouTube tells the length once the video has loaded
-      const long = preview === mine && (mine.player?.getDuration?.() ?? 0) > 720;
-      if (long) { verdict('This one is longer than 12 minutes. Go back and pick a shorter one.'); $('submit').disabled = true; }
-      return long;
-    };
-    mine.player = new YT.Player(slot, {
-      width: '100%', height: '100%', videoId,
-      playerVars: { playsinline: 1, rel: 0, origin: location.origin },
-      events: {
-        onReady: measure,
-        onStateChange: ({ data }) => { if (!measure() && preview === mine && data === YT.PlayerState.PLAYING) verdict("It plays. You're all set."); },
-        // Only the errors that are about the video itself: gone, or not allowed outside YouTube.
-        onError: ({ data }) => { if (preview === mine) verdict([2, 100, 101, 150].includes(data) ? "This one won't play. Go back and pick another." : null); }
-      }
-    });
-  }, () => { if (preview === mine) verdict(); });
+    if (address === null) return elsewhere(videoId);
+    mine.frame = el('iframe', { src: `${address}/player?v=${videoId}`, title: 'Video check', allow: 'autoplay; encrypted-media; fullscreen' });
+    $('shot').replaceChildren(mine.frame);
+    mine.timer = setTimeout(() => elsewhere(videoId), 5000); // some phones can't find a computer by its name
+  });
 }
+let found;
+const playerAddress = () => (found ??= api('player').then(({ address }) => address, () => { found = null; return null; }));
+/** When the player can't run here, the guest can still look at the video on YouTube. */
+function elsewhere(videoId) {
+  clearTimeout(preview?.timer);
+  found = Promise.resolve(null);
+  $('shot').replaceChildren(el('a', { className: 'button main', href: `https://www.youtube.com/watch?v=${videoId}`, target: '_blank', rel: 'noopener' }, 'Watch on YouTube'));
+  verdict('Check the video on YouTube, then come back here.');
+}
+addEventListener('message', ({ source, data }) => {
+  if (!preview?.frame || source !== preview.frame.contentWindow || data?.player !== preview.videoId) return;
+  clearTimeout(preview.timer);
+  if (data.news === 'plays') verdict("It plays. You're all set.");
+  if (data.news === 'bad') verdict("This one won't play. Go back and pick another.");
+  if (data.news === 'unsure') verdict();
+  if (data.news === 'long') { verdict('This one is longer than 12 minutes. Go back and pick a shorter one.'); $('submit').disabled = true; }
+});
 function endPreview() {
-  preview?.player?.destroy?.();
+  clearTimeout(preview?.timer);
   preview = null;
   $('shot').replaceChildren();
 }
@@ -358,13 +440,15 @@ $('submit').onclick = () => tap($('submit'), async () => {
   if (!$('song').value.trim()) throw new Error('Add the name of the song.');
   const had = new Set(mine().map((song) => song.id));
   adding = true;
+  buzz(20);
   const sent = call('song', { replace: swapping, videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
   // The button flickers in the party's colors before the line shows the song in the same ones.
   const view = await Promise.all([sent, flash($('submit'))]).then(([answer]) => answer).finally(() => {
     adding = false;
   });
   fresh = view.queue.find((song) => song.guestId === me.id && !had.has(song.id))?.id ?? swapping;
-  setTimeout(() => { fresh = null; }, 1300);
+  setTimeout(() => { fresh = null; }, 1700);
+  flying = lift();
   picking = null;
   swapping = null;
   $('q').value = '';
