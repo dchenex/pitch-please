@@ -235,8 +235,8 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 #scan img { display: block; width: 92px; flex: none; aspect-ratio: 1; border-radius: 8px; }
 #scan span { display: block; font-size: 20px; font-weight: 600; line-height: 1.2; }
 #scan #room-code { display: block; margin-right: -.08em; font-size: 28px; font-weight: 600; letter-spacing: .08em; line-height: 1.15; }
-/* A long address moves to a line of its own. */
-#scan small { flex: 0 0 100%; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 4px; font-size: 13px; line-height: 1.35; }
+/* A long address moves to a line of its own, and stays clear of End the party, which reaches almost here while editing. */
+#scan small { flex: 0 0 100%; padding-left: max(0px, 100% - 212px); min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 4px; font-size: 13px; line-height: 1.35; }
 #address { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .danger { background: #C62828; color: #fff; }
 #side h2 { font-size: 18px; font-weight: 500; }
@@ -342,7 +342,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
   /* While editing, the bar under the video keeps its width and reaches into the free space before "Join now",
      so End the party fits there and Skip song hardly moves. */
   #now { flex-wrap: nowrap; z-index: 1; width: var(--full); transition: width .5s var(--spring); }
-  #party.editing #now { width: min(var(--full) + 130px, 100vw - var(--lead) - 246px); }
+  #party.editing #now { width: min(var(--full) + 130px, 100vw - var(--lead) - 262px); }
   /* The host's code is wider than "Join now", so the button steps aside while it shows. */
   #party:has(#pair:not([hidden])) #end { visibility: hidden; }
 }
@@ -353,7 +353,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
   #side { --side: 280px; }
   #party.editing { grid-template-columns: minmax(0, 1fr) calc(500px * var(--k)); }
   #now { width: calc(var(--full) / var(--k)); }
-  #party.editing #now { width: calc(min(var(--full) + 130px * var(--k), 100vw - var(--lead) - 246px * var(--k)) / var(--k)); }
+  #party.editing #now { width: calc(min(var(--full) + 130px * var(--k), 100vw - var(--lead) - 262px * var(--k)) / var(--k)); }
   #start { min-height: calc(100dvh / var(--k)); }
   #wrap { height: calc(100dvh / var(--k)); }
   #wrap .songs { grid-template-columns: repeat(auto-fill, minmax(calc(21vw / var(--k)), 1fr)); }
