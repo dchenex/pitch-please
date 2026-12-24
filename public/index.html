@@ -6,8 +6,12 @@
 <meta name="theme-color" content="#111111">
 <title>Pitch, Please</title>
 <link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Righteous&display=swap">
 <link rel="stylesheet" href="/app.css">
+<link rel="modulepreload" href="/guest.js">
+<link rel="modulepreload" href="/common.js">
 </head>
 <body class="guest">
 <a id="to-host" class="to-host" href="/remote" hidden>Host controls</a>
@@ -28,11 +32,12 @@
     <label>Enter the four letters on the big screen<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"></label>
     <p class="bad" role="alert" id="code-bad" hidden></p>
     <button class="main">Join the party</button>
-    <a href="/host" style="color:inherit;padding:10px 0">Hosting? Start a party</a>
+    <a href="/host" style="color:inherit;padding:12px 0">Hosting? Start a party</a>
   </form>
 </section>
 
 <section id="find" hidden>
+  <h1 class="unseen">Pick a song</h1>
   <div class="finder">
     <button type="button" class="back" id="find-back" aria-label="Back" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3L5.5 10L12.5 17"/></svg></button>
     <form id="search" role="search">
@@ -47,6 +52,7 @@
 </section>
 
 <section id="confirm" hidden>
+  <h1 class="unseen">Check the video</h1>
   <div class="crumb"><button type="button" class="back" id="back" aria-label="Back to songs"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3L5.5 10L12.5 17"/></svg></button><p id="c-note" role="status" hidden></p><img class="icon" src="/icon.svg" alt="Pitch, Please" width="40" height="40"></div>
   <div id="shot"></div>
   <div class="pad grow">

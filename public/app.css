@@ -19,6 +19,8 @@ h1, h2, .big, .show, .main, .line, .danger, #finish, #edit, #undo button, #n-cou
 .songs b, #results b { font-family: Righteous, Figtree, system-ui, sans-serif; letter-spacing: 0; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 34px; font-weight: 600; line-height: 1.1; }
+/* Read out by screen readers only. */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 button, input, .button { font: inherit; color: inherit; }
 button, .button { cursor: pointer; min-height: 52px; padding: 0 20px; border: 0; border-radius: 12px; font-weight: 600; background: none; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:disabled { opacity: .35; cursor: default; }
@@ -264,7 +266,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 .remote #art { width: 84px; border-radius: 10px; }
 .remote .big { font-size: 26px; line-height: 1.15; }
 .remote .mid { font-size: 18px; }
-.remote h2 { font-size: 22px; }
+.remote h2, .remote .top h1 { font-size: 22px; line-height: normal; }
 .remote .where, .remote #lead, .remote #hint { color: var(--soft); font-size: 15px; }
 .remote #finish { min-height: 54px; border-radius: 14px; }
 .remote #sing { min-height: 44px; padding: 0 16px; }

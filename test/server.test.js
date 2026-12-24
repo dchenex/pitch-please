@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { get } from 'node:http';
 import test, { after, before } from 'node:test';
 import { createApp } from '../lib/app.js';
 import { Covers } from '../lib/covers.js';
@@ -93,4 +94,60 @@ test('behind Render, every guest has limits of their own', async () => {
   assert.equal((await info.json()).joinUrl, `https://party.onrender.com/${host.code}`);
   online.closeAllConnections();
   online.close();
+});
+
+test('files travel small, and only once while they stay the same', async () => {
+  const { response } = await call('/guest.js');
+  assert.equal(response.headers.get('content-encoding'), 'gzip');
+  const again = await fetch(`${base}/guest.js`, { headers: { 'if-none-match': response.headers.get('etag') } });
+  assert.equal(again.status, 304);
+  const plain = await new Promise((resolve) => { get(`${base}/guest.js`, (answer) => { answer.resume(); resolve(answer.headers); }); });
+  assert.equal(plain['content-encoding'], undefined);
+});
+
+test('a phone becomes the host remote once, and ends the party for everyone', async () => {
+  const { data: host } = await call('/api/rooms', { body: {} });
+  const room = `/api/rooms/${host.code}`;
+  assert.equal((await call(`${room}/pair`, { body: {} })).status, 403);
+  const { data: pair } = await call(`${room}/pair`, { token: host.hostToken, body: {} });
+  const key = pair.link.split('.').at(-1);
+  assert.match(pair.svg, /<svg/);
+  assert.equal((await call(`${room}/claim`, { body: { key } })).data.hostToken, host.hostToken);
+  assert.equal((await call(`${room}/claim`, { body: { key } })).status, 403);
+  assert.equal((await call(`${room}/end`, { body: {} })).status, 403);
+  assert.equal((await call(`${room}/end`, { token: host.hostToken, body: {} })).data.ended, true);
+  assert.equal((await call(room)).status, 404);
+});
+
+test('a guest browses, pastes a link, and looks after their own songs', async () => {
+  const { data: host } = await call('/api/rooms', { body: {} });
+  const room = `/api/rooms/${host.code}`;
+  const { data: { token, id } } = await call(`${room}/join`, { body: { name: 'Ana' } });
+  assert.equal((await call(`${room}/me`, { token })).data.id, id);
+  const { data: lists } = await call(`${room}/playlists`, { token });
+  assert.ok((await call(`${room}/playlists?id=${lists[0].id}`, { token })).data.length >= 3);
+  assert.equal((await call(`${room}/playlists?id=nope`, { token })).status, 404);
+  assert.equal((await call(`${room}/instant?q=jolene`, { token })).data[0].title, 'Jolene');
+  assert.equal((await call(`${room}/names?title=Jolene&artist=Dolly`, { token })).data.title, 'Jolene');
+  assert.equal((await call(`${room}/lookup?link=youtu.be/aaaaaaaaaa4`, { token })).data.artist, 'Dolly Parton');
+  assert.equal((await call(`${room}/song`, { token, body: { videoId: 'no' } })).status, 400);
+  let view;
+  for (const n of [1, 2, 3, 4]) ({ data: view } = await call(`${room}/song`, { token, body: { videoId: `aaaaaaaaaa${n}`, title: `Song ${n}`, artist: 'A' } }));
+  ({ data: view } = await call(`${room}/song`, { token, body: { videoId: 'ccccccccccc', title: 'Song 5', artist: 'A' } }));
+  const listed = view.lists.map((song) => song.id);
+  assert.equal(listed.length, 2);
+  ({ data: view } = await call(`${room}/arrange`, { token, body: { id: listed[1], index: 0 } }));
+  assert.equal(view.lists[0].id, listed[1]);
+  assert.equal((await call(`/api/cover/${host.code}/${view.queue[0].id}`)).status, 200); // no album cover, so the video's own picture
+  assert.equal((await call(`/api/cover/${host.code}/nope`)).status, 404);
+  assert.equal((await call(`/api/cover/${host.code}?title=Jolene&artist=Dolly`)).status, 404);
+  await call(`${room}/unplayable`, { token, body: { videoId: 'aaaaaaaaaa4' } });
+  assert.equal((await call(`${room}/lookup?link=youtu.be/aaaaaaaaaa4`, { token })).status, 422);
+  ({ data: view } = await call(`${room}/leave`, { token, body: {} }));
+  assert.equal(view.queue.length + view.lists.length, 0);
+});
+
+test('odd addresses get a plain answer', async () => {
+  const ask = (path) => new Promise((resolve, reject) => { get({ host: '127.0.0.1', port: server.address().port, path }, (answer) => { answer.resume(); resolve(answer.statusCode); }).on('error', reject); });
+  assert.deepEqual(await Promise.all(['//', '/%', '/%2e%2e/server.js', '/api/nothing'].map(ask)), [400, 404, 404, 404]);
 });
