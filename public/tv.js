@@ -25,6 +25,33 @@ function toward(from, [dx, dy]) {
   return best && best[0] < Infinity ? best[1] : null;
 }
 
+const editing = () => $('edit').getAttribute('aria-pressed') === 'true';
+
+/** While editing, the songs are a grid: up and down keep to a column, left and right to a song. */
+function next(from, way) {
+  if (!editing()) return toward(from, way);
+  const [dx, dy] = way;
+  const songs = [...$('queue').querySelectorAll('li:not([inert]) .moves')];
+  const at = songs.indexOf(from.parentElement);
+  const line = at < 0 ? null : [...from.parentElement.children];
+  if (dx) {
+    const beside = line ?? [[$('phone'), $('edit')], ['toggle', 'wait', 'finish', 'end'].map($).filter(seen)].find((list) => list.includes(from));
+    return beside?.[beside.indexOf(from) + dx] ?? null; // never across the screen
+  }
+  const top = [$('phone'), $('edit')];
+  const below = [$('undo-button'), ...['end', 'finish', 'toggle', 'wait', 'play-next'].map($)].filter(seen);
+  if (line) {
+    column = line.indexOf(from);
+    if (songs[at + dy]) return songs[at + dy].children[column];
+    return dy < 0 ? top[column === 2 ? 1 : 0] : below[0];
+  }
+  const last = songs.at(-1)?.children[column] ?? $('edit');
+  if (top.includes(from)) return dy > 0 ? songs[0]?.children[from === $('edit') ? 2 : 1] ?? below[0] : null;
+  if (from === $('undo-button')) return dy < 0 ? last : below[1];
+  return dy < 0 ? (seen($('undo-button')) ? $('undo-button') : last) : null;
+}
+let column = 2; // of the grid, for the way back up
+
 export function start() {
   document.body.classList.add('tv');
   let last = Date.now();
@@ -34,14 +61,15 @@ export function start() {
     last = Date.now();
     const way = KEYS[event.key];
     const now = current();
-    if (!now && (way || event.key === 'Enter')) { event.preventDefault(); first()?.focus(); return; }
+    if (event.key === 'Enter' && event.repeat) { event.preventDefault(); return; } // holding OK is one press
+    if (!now && (way || event.key === 'Enter')) { event.preventDefault(); (editing() ? $('edit') : first())?.focus(); return; }
     if (!way) return;
     if (way[0] && now.tagName === 'INPUT') return; // moves through the letters
     event.preventDefault();
-    const next = toward(now, way);
-    if (!next && way[1] && seen($('w-list'))) $('w-list').scrollBy({ top: way[1] * 300, behavior: 'smooth' });
-    next?.focus();
-    next?.scrollIntoView({ block: 'nearest' });
+    const to = next(now, way);
+    if (!to && way[1] && seen($('w-list'))) $('w-list').scrollBy({ top: way[1] * 300, behavior: 'smooth' });
+    to?.focus();
+    to?.scrollIntoView({ block: 'nearest' });
   });
 
   setInterval(() => {
@@ -50,7 +78,7 @@ export function start() {
     const waiting = ['play-next', 'open', 'again'].map($).find(seen);
     if (waiting && !current()) waiting.focus();
     // No ring around a button while people sing.
-    if (!waiting && Date.now() - last > IDLE && $('edit').getAttribute('aria-pressed') !== 'true') current()?.blur();
+    if (!waiting && Date.now() - last > IDLE && !editing()) current()?.blur();
   }, 300);
 
   // The app opens the TV's keyboard only for a text field.
@@ -62,7 +90,7 @@ export function start() {
     /** True when Back closed something, so the app stays open. */
     back: () => {
       if (seen($('again'))) { $('again').click(); return true; }
-      const open = !$('pair').hidden ? $('phone') : $('edit').getAttribute('aria-pressed') === 'true' ? $('edit') : null;
+      const open = !$('pair').hidden ? $('phone') : editing() ? $('edit') : null;
       open?.click();
       return Boolean(open);
     }
