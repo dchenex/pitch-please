@@ -413,15 +413,9 @@ $('create').addEventListener('submit', async (event) => {
 /** A short opener over the party screen, ending with the name in its corner. A click or a key skips it. */
 function celebrate(name) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const bars = el('div', { className: 'bars' }, ...Array.from({ length: 28 }, (_, i) => {
-    const bar = el('i');
-    bar.style.setProperty('--top', (0.35 + 0.6 * Math.abs(Math.sin(i * 1.7))).toFixed(2));
-    bar.style.animationDelay = `${(0.3 + (i % 7) * 0.06).toFixed(2)}s`;
-    return bar;
-  }));
   // Its own address, so the logo plays from the beginning.
   const logo = el('img', { src: `/logo.svg?${Date.now()}`, alt: '' });
-  const intro = el('div', { id: 'intro' }, el('div', { className: 'stage' }, bars), logo, name ? el('p', {}, name) : null);
+  const intro = el('div', { id: 'intro' }, el('div', { className: 'stage' }), logo, name ? el('p', {}, name) : null);
   const done = () => {
     clearTimeout(timer);
     removeEventListener('keydown', done);
