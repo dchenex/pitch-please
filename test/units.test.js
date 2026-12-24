@@ -340,15 +340,40 @@ test('playlist matches survive when YouTube searches run out', async () => {
   await assert.rejects(library.search('brightside', {}), /used up/);
 });
 
+test('a wider search adds to the playlist matches and never replaces them', async () => {
+  const library = new Library({ youtube: new YouTube({ key: 'k', fetch: fakeYouTube().fetch }), channels: ['good'] });
+  const titles = async (room) => (await library.search('jolene', room)).songs.map((item) => item.title);
+  assert.deepEqual(await titles({}), ['Jolene', 'Mr. Brightside']);
+  assert.deepEqual(await titles({ failed: ['ccccccccccc'] }), ['Jolene']);
+});
+
 test('playlists leave out channels and videos that cannot be embedded', async () => {
   const { fetch, calls } = fakeYouTube();
   const library = new Library({ youtube: new YouTube({ key: 'k', fetch }), channels: ['good', 'blocked', '@gone'] });
   const lists = await library.playlists({});
-  assert.deepEqual(lists.map((l) => [l.channel, l.count]), [['good', 4], ['good', 4]]);
+  assert.deepEqual(lists.map((l) => [l.channel, l.count]), [['good', 4]]); // one per channel
   assert.equal((await library.playlist('good-hits', {})).length, 4);
   const before = calls.length;
   await library.playlists({});
   assert.equal(calls.length, before);
+});
+
+test("shows each channel's longest playlist, however far down YouTube lists it, and reads past the first 50 songs", async () => {
+  const sizes = { short: 6, blocked: 150, long: 120, middle: 30 };
+  const names = Object.keys(sizes);
+  const page = (all, q) => ({ items: all.slice(+(q.pageToken ?? 0), +(q.pageToken ?? 0) + 50), ...(all.length > +(q.pageToken ?? 0) + 50 ? { nextPageToken: String(+(q.pageToken ?? 0) + 50) } : {}) });
+  const youtube = new YouTube({ key: 'k' });
+  youtube.get = async (path, q) => {
+    if (path === 'channels') return { items: [{ id: 'c', snippet: { title: 'Channel' } }] };
+    if (path === 'playlists') return page([...Array(55).fill({ id: 'tiny', snippet: { title: 'tiny' }, contentDetails: { itemCount: 1 } }), ...names.map((name) => ({ id: name, snippet: { title: name }, contentDetails: { itemCount: sizes[name] } }))], q);
+    if (path === 'playlistItems') return page(Array.from({ length: sizes[q.playlistId] }, (_, i) => ({ contentDetails: { videoId: `${names.indexOf(q.playlistId)}${String(i).padStart(10, '0')}` } })), q);
+    const ids = q.id.split(',');
+    assert.ok(ids.length <= 50);
+    return { items: ids.map((id) => ({ id, snippet: { title: `Band - Song ${id}` }, status: { embeddable: !id.startsWith('1') || id.endsWith('00') }, contentDetails: { duration: 'PT3M' } })) };
+  };
+  const library = new Library({ youtube, channels: ['c'] });
+  assert.deepEqual((await library.playlists({})).map((list) => [list.title, list.count]), [['long', 120]]); // the blocked one has only 2 that play
+  assert.equal((await library.playlist('long', {})).length, 120);
 });
 
 test('songs already in the playlists cost no search, until someone asks for more', async () => {
@@ -373,7 +398,9 @@ test('a channel whose videos keep failing disappears from that party', async () 
   const failed = ['aaaaaaaaaa1', 'aaaaaaaaaa2', 'aaaaaaaaaa3'];
   assert.equal((await library.playlists({ failed: failed.slice(0, 1) }))[0].count, 3);
   assert.equal((await library.playlists({ failed })).length, 0);
-  assert.equal((await library.playlists({ failed, played: ['aaaaaaaaaa4'] }))[0].count, 1);
+  assert.equal((await library.instant('jolene', { failed })).length, 0);
+  assert.equal((await library.instant('jolene', { failed, played: ['aaaaaaaaaa4'] })).length, 1); // back, but one song isn't a playlist
+  assert.equal((await library.playlists({ failed, played: ['aaaaaaaaaa4'] })).length, 0);
 });
 
 test('picks the Wi-Fi address over a VPN', () => {
@@ -415,10 +442,10 @@ test('a channel YouTube fails to answer for keeps its old playlists and is tried
   const youtube = new YouTube({ key: 'k', fetch: (url, options) => (down && url.includes('forHandle=%40b') ? Promise.reject(new Error('timeout')) : fetch(url, options)) });
   const library = new Library({ youtube, channels: ['@a', '@b'], now: () => now });
   const settle = async () => { await library.playlists({}); await new Promise((done) => setTimeout(done, 20)); return (await library.playlists({})).length; };
-  assert.equal(await settle(), 4);
+  assert.equal(await settle(), 2);
   down = true;
   now += 25 * 60 * 60 * 1000;
-  assert.equal(await settle(), 4);
+  assert.equal(await settle(), 2);
   down = false;
   now += 61 * 60 * 1000;
   const before = calls.length;
