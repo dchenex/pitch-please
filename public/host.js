@@ -170,7 +170,6 @@ function render() {
   if (asked !== (live && now.id)) { asked = live && now.id; resetSkip(); } // never carry a "sure?" over to the next song
   if (bar) {
     if ($('n-art').getAttribute('src') !== coverOf(song)) { $('n-art').classList.remove('none'); $('n-art').src = coverOf(song); }
-    if ($('n-title').textContent !== song.title) lines('');
     text('n-title', song.title);
     text('n-artist', song.artist);
     text('n-singer', `Sung by ${song.singer}`);
@@ -214,6 +213,7 @@ function render() {
   const about = `${song?.id ?? ''} ${bar}`;
   if (showing !== about) {
     if (showing !== null) appear(...(bar ? $('now').children : []), ...(shown ? [] : $('panel').children));
+    fit(); // sized for the countdown, which leaves less room, and kept for the song
     showing = about;
   }
   if (focus) { // stays with its song, or on the one that took its place
@@ -381,8 +381,16 @@ $('phone').onclick = async () => {
 
 /* Editing */
 
-/** Holds the song title to the lines it has now, so nothing under the video moves while it shrinks. */
-const lines = (count) => { $('n-title').style.webkitLineClamp = count; };
+/** Makes long song titles smaller, so they stay on one line. Only a very long one is cut off. */
+function fit() {
+  for (const title of [$('p-title'), $('n-title')]) {
+    title.style.fontSize = '';
+    const share = title.clientWidth / title.scrollWidth; // not a number while hidden
+    if (share < 1) title.style.fontSize = `${parseFloat(getComputedStyle(title).fontSize) * Math.max(.6, share * .98)}px`;
+  }
+}
+addEventListener('resize', fit);
+document.fonts.ready.then(fit);
 let closing = null;
 $('edit').onclick = () => {
   if (closing) { // changed their mind: keep editing
@@ -396,13 +404,8 @@ $('edit').onclick = () => {
     editing = !editing;
     removed = null;
     render();
-    if (!editing) setTimeout(() => { if (!editing) lines(''); }, 520); // once the video is full size again
   };
-  if (!editing) {
-    const title = $('n-title');
-    if (title.offsetHeight) lines(title.offsetHeight > parseFloat(getComputedStyle(title).fontSize) * 1.8 ? 2 : 1);
-    return flip();
-  }
+  if (!editing) return flip();
   // The buttons fade first, then the video takes its room back.
   $('party').classList.add('closing');
   closing = setTimeout(flip, 140);

@@ -316,8 +316,8 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 .guest .main.chosen::before { opacity: 0; }
 .guest #spot.yours { color: inherit; border: 2px solid transparent; background: var(--logo) border-box; --face: #262626; }
 /* Every row has the same box, so a border around one moves nothing. */
-:is(#l-list, #r-list) { display: grid; gap: 6px; }
-:is(#l-list, #r-list) li { margin: 0 -14px; padding: 12px; border: 2px solid transparent; border-radius: 16px; }
+:is(#l-list, #own-list, #r-list) { display: grid; gap: 6px; }
+:is(#l-list, #own-list, #r-list) li { margin: 0 -14px; padding: 12px; border: 2px solid transparent; border-radius: 16px; }
 .guest .songs .yours { background: var(--logo) border-box; --face: var(--paper); }
 /* A gradient ring around the song being tapped. */
 #results button { position: relative; isolation: isolate; }
@@ -338,9 +338,8 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 
 @media (min-width: 901px) {
   /* The panel can't grow, so long names are cut before they push the start button out. */
-  #p-title, #p-artist { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; flex: none; }
-  #p-artist { -webkit-line-clamp: 1; }
-  #p-note { flex: none; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #n-title { display: block; white-space: nowrap; text-overflow: ellipsis; }
+  #p-title, #p-artist, #p-note { flex: none; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* While editing, the bar under the video keeps its width and reaches into the free space before "Join now",
      so End the party fits there and Skip song hardly moves. */
   #now { flex-wrap: nowrap; z-index: 1; width: var(--full); transition: width .5s var(--spring); }
