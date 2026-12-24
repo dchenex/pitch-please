@@ -1,4 +1,4 @@
-# Pitch, Please
+# Pitch, Please (beta)
 
 A karaoke queue for parties. The host screen plays karaoke videos from YouTube on
 a TV or laptop. Guests scan a code, pick a song on their phones and get in line.
@@ -34,6 +34,7 @@ first, which don't count toward that limit, and remembers every search for a day
 
 ## Good to know
 
+- To finish, click **Edit line**, then **End the party** twice. That ends it on every phone too.
 - The host has to click **Start the song**, because browsers block sound until someone clicks.
 - YouTube doesn't let every video play on other sites. The app leaves out the ones
   YouTube marks, skips any that still fail, and keeps the singer's place while they pick another.

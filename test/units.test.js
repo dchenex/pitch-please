@@ -74,6 +74,19 @@ test('the host can reorder, remove and undo; guests cannot', () => {
   for (const token of [guests[0].token, '', undefined]) assert.throws(() => rooms.host(code, token, { action: 'remove', id: a.id }), /Only the host/);
 });
 
+test('only the host can end the party, and every screen hears about it', () => {
+  const { rooms, code, guests } = party();
+  const { code: other } = rooms.create('Other');
+  const heard = [];
+  rooms.watch(code, (view) => heard.push(view));
+  assert.throws(() => rooms.end(code, guests[0].token), { status: 403 });
+  assert.equal(heard.length, 0);
+  rooms.end(code, rooms.get(code).hostToken);
+  assert.deepEqual(heard, [{ ended: true }]);
+  assert.throws(() => rooms.view(code), { status: 404 });
+  assert.equal(rooms.view(other).name, 'Other');
+});
+
 test('what guests see never includes a token', () => {
   const { rooms, code, guests, view } = party();
   const seen = JSON.stringify(view());

@@ -123,7 +123,7 @@ function render() {
   const focus = document.activeElement?.dataset?.key;
   $('queue').replaceChildren(...queue.map((item, i) => el('li', {},
     el('div', {}, el('b', {}, item.title), item.artist ? el('span', {}, item.artist) : null,
-      el('small', {}, item.blocked ? `${item.singer} is picking another video` : item.singer)),
+      el('small', {}, item.blocked ? `${item.singer}, picking another video` : item.singer)),
     editing ? el('div', { className: 'moves' },
       move('up', 'M9 16V3M3 9L9 3L15 9', `Move ${item.title} up`, i === 0, () => send('move', { id: item.id, index: i - 1 })),
       move('down', 'M9 2V15M3 9L9 15L15 9', `Move ${item.title} down`, i === queue.length - 1, () => send('move', { id: item.id, index: i + 1 })),
@@ -165,9 +165,14 @@ $('end').onclick = () => {
     setTimeout(() => { $('end').textContent = 'End the party'; }, 4000);
     return;
   }
+  api(`rooms/${host.code}/end`, { token: host.hostToken, body: {} }).then(leave, (error) => {
+    if (error.status === 404) leave(); else say(error.message);
+  });
+};
+function leave() {
   store.drop('pp-host');
   location.reload();
-};
+}
 
 $('create').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -190,7 +195,7 @@ async function open() {
   if (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1') {
     say(`Songs may not play on this address. On the party computer, open http://localhost:${location.port || 80}/host instead.`, 20000);
   }
-  follow(host.code, (view) => { room = view; render(); }, () => { store.drop('pp-host'); location.reload(); });
+  follow(host.code, (view) => { room = view; render(); }, leave);
 }
 
 if (host?.code) {

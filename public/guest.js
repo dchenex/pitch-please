@@ -225,7 +225,11 @@ $('coming').onclick = () => tap($('coming'), () => call('ready'));
 $('yield').onclick = () => tap($('yield'), () => call('yield'));
 
 async function begin() {
-  if (!code) { $('enter').hidden = false; return; }
+  if (!code) {
+    $('enter').hidden = false;
+    $('over').hidden = !new URLSearchParams(location.search).has('over');
+    return;
+  }
   try {
     room = await api(`rooms/${code}`);
   } catch (error) {
@@ -237,6 +241,6 @@ async function begin() {
   }
   if (me) { ideas(); loadShelves(); }
   render();
-  follow(code, (view) => { room = view; render(); }, () => { location.href = '/'; });
+  follow(code, (view) => { room = view; render(); }, () => { store.drop(key); location.replace('/?over'); });
 }
 begin();

@@ -29,7 +29,12 @@ export function follow(code, onState, onLost) {
     clearTimeout(retry);
     source?.close();
     source = new EventSource(`/api/rooms/${code}/events`);
-    source.onmessage = (event) => onState(JSON.parse(event.data));
+    source.onmessage = (event) => {
+      const view = JSON.parse(event.data);
+      if (!view.ended) return onState(view);
+      source.close();
+      onLost();
+    };
     source.onerror = async () => {
       if (source.readyState !== EventSource.CLOSED) return;
       const gone = await api(`rooms/${code}`).then(() => false, (error) => error.status === 404);
