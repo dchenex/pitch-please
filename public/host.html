@@ -10,12 +10,12 @@
 </head>
 <body class="host">
 <main id="start" hidden>
-  <a class="back" href="/" aria-label="Back to joining a party"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3L5.5 10L12.5 17"/></svg></a>
-  <h1 class="brand"><img src="/logo.svg" alt="Pitch, Please" width="1281" height="350"></h1>
-  <p>Karaoke at home</p>
-  <form id="create">
+  <div class="crumb"><a class="back" href="/" aria-label="Back to joining a party"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3L5.5 10L12.5 17"/></svg></a></div>
+  <div class="pad"><h1 class="brand"><img src="/logo.svg" alt="Pitch, Please" width="1281" height="350"></h1></div>
+  <form id="create" class="pad grow">
+    <p style="font-size:20px;font-weight:700">Karaoke at home</p>
     <label>Party name (optional)<input id="party-name" maxlength="40" autocomplete="off" placeholder="Friday karaoke"></label>
-    <button class="main" id="open" style="min-height:62px;font-size:21px">Start the party</button>
+    <button class="main" id="open">Start the party</button>
   </form>
 </main>
 
