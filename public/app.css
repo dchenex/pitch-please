@@ -47,9 +47,12 @@ label { font-weight: 500; display: grid; gap: 6px; }
 #q { height: 56px; padding: 0 48px; border-radius: 28px; font-size: 18px; appearance: none; }
 #q::-webkit-search-cancel-button { display: none; }
 #clear { position: absolute; right: 4px; top: 2px; padding: 0; width: 48px; color: var(--soft); }
-#spot { flex: none; width: 76px; min-height: 56px; padding: 0; border-radius: 28px; background: var(--ink); color: var(--paper); }
+/* Stays at the bottom while the songs scroll behind it. */
+#find .foot { margin: auto 0 0; pointer-events: none; }
+#spot { width: 100%; min-height: 56px; gap: 10px; pointer-events: auto; }
+#spot-place { font: 500 16px Figtree, system-ui, sans-serif; color: var(--soft); }
 #find-note { padding: 4px 20px 12px; font-weight: 600; }
-#results { padding: 8px 20px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+#results { padding: 8px 20px 12px; display: flex; flex-direction: column; }
 #results h2 { font-size: 22px; font-weight: 600; margin: 16px 0 14px; }
 #results .bad { padding: 10px 0; }
 #results b { display: block; font-weight: 600; line-height: 1.25; }
@@ -287,13 +290,13 @@ body { --logo: linear-gradient(95deg, #FF4F9A, #FFB03A); }
 .main, .toast, #spot.yours, .guest .songs .yours { isolation: isolate; }
 .main::before, .toast::before, #spot.yours::before, .guest .songs .yours::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 9px; background: var(--face); }
 .toast::before { border-radius: 11px; }
-#spot.yours::before { border-radius: 26px; }
+#spot.yours::before { border-radius: 10px; }
 .guest .songs .yours::before { border-radius: 14px; }
 @media (prefers-reduced-motion: no-preference) {
   /* Down at once under the finger, then back up on a spring. */
   button, .button { transition: background-color .2s, opacity .2s, transform .5s var(--bounce); }
   button:not(:disabled):active, .button:active, .pressed { transform: scale(var(--press, .95)); transition-duration: .2s, .2s, .09s; transition-timing-function: ease-out; }
-  .main, #results .cover, #results .song { --press: .97; }
+  .main, #spot, #results .cover, #results .song { --press: .97; }
   .moves button, #back, #clear, .controls #toggle, .guest .songs li > button { --press: .86; }
   .main::before { transition: opacity .12s; }
   #results button::before, #results button::after { transition: opacity .25s; }
@@ -303,7 +306,7 @@ body { --logo: linear-gradient(95deg, #FF4F9A, #FFB03A); }
   .controls #end { animation: grow .5s var(--spring); }
   .asking { animation: nudge .5s var(--bounce); }
   /* These play whenever something goes from hidden to shown. */
-  #phone, #undo, #pair, #scan, #hold, #live, #between, #hint, #spot, #c-art, #confirm [open] > div, .sung[open] > .songs,
+  #phone, #undo, #pair, #scan, #hold, #live, #between, #hint, #c-art, #confirm [open] > div, .sung[open] > .songs,
   #start, .remote section, .bad, #p-note, #c-note, #find-note, #over, #where, #results .arrive { animation: appear .5s var(--spring) backwards; }
   .guest:not(.remote) section { animation: slide .5s var(--spring); }
   #panel, #clear, #to-host { animation: fade .35s ease-out; }
