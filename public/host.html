@@ -11,7 +11,7 @@
 <body class="host">
 <main id="start" hidden>
   <h1 class="brand"><img src="/logo.svg" alt="Pitch, Please" width="1281" height="350"></h1>
-  <p>Put this on your TV. Guests scan to sing.</p>
+  <p>Karaoke at home</p>
   <form id="create">
     <label>Party name (optional)<input id="party-name" maxlength="40" autocomplete="off" placeholder="Daniel's party"></label>
     <button class="main" id="open" style="min-height:62px;font-size:21px">Start the party</button>
@@ -29,7 +29,7 @@
         <p id="p-title" class="show"></p>
         <p id="p-artist"></p>
         <p id="p-singer"></p>
-        <div class="choices"><button class="main" id="play-next">Start the song</button><button class="line" id="hold" hidden>Resume countdown</button></div>
+        <div class="choices"><button class="main" id="play-next">Start now</button></div>
       </div>
     </div>
     <div id="progress" aria-hidden="true"><i id="played"></i></div>
@@ -49,7 +49,7 @@
     <div class="top"><h2>Up next</h2><div class="tools"><button class="line" id="phone" hidden>Use my phone</button><button class="line" id="edit" aria-pressed="false">Edit</button></div></div>
     <ol class="songs" id="queue"></ol>
     <div id="undo" role="status" hidden><span id="undo-text"></span><button id="undo-button">Undo</button></div>
-    <div id="scan"><div><span>Join now</span><b id="room-code"></b></div><img id="qr" alt="QR code that opens the party on a phone"><small>Or go to <b id="address"></b></small></div>
+    <div id="scan"><div><p id="room-name" hidden></p><span>Join now</span><b id="room-code"></b></div><img id="qr" alt="QR code that opens the party on a phone"><small>Or go to <b id="address"></b></small></div>
     <div id="pair" hidden><div><span>Host only</span><small>Scan with your own phone<br>to run the party from it.<br>Works once, for 2 minutes.</small></div><div id="pair-qr"></div></div>
     <img id="mark" src="/mark.svg" alt="Pitch, Please" width="1201" height="182">
   </aside>

@@ -148,7 +148,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 #party.editing .songs .art { width: 42px; }
 #party.editing .songs .words { flex: 1 1 0; }
 /* The video's full size, worked out here so the song below it stays put while the video shrinks. */
-#left { --room: calc(100vw - 64px - clamp(220px, 14vw, 280px)); --full: min(var(--room), max(420px, (100dvh - 168px) * 16 / 9)); --lead: calc((var(--room) - var(--full)) / 2);
+#left { --room: calc(100vw - 64px - clamp(220px, 14vw, 280px)); --full: min(var(--room), max(420px, (100dvh - 186px) * 16 / 9)); --lead: calc((var(--room) - var(--full)) / 2);
   margin-left: var(--lead); width: min(100% - var(--lead), var(--full)); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: calc(var(--full) * 9 / 16) auto; align-content: start; gap: 14px; }
 #frame { align-self: start; position: relative; }
 #screen { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
@@ -164,13 +164,13 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 #p-singer { font-size: clamp(16px, 1.3vw, 22px); }
 #n-count { font-size: clamp(28px, 3vw, 56px); font-weight: 600; font-variant-numeric: tabular-nums; }
 #p-note { background: rgb(0 0 0 / .4); border-radius: 12px; padding: 12px 18px; }
-#now { position: relative; padding-top: 18px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px 24px; min-height: 108px; }
+#now { position: relative; padding-top: 18px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px 24px; min-height: 126px; margin-bottom: -10px; }
 #now > .playing { flex: 1 1 320px; min-width: 0; display: flex; align-items: flex-start; gap: 18px; }
 .art { flex: none; width: 48px; aspect-ratio: 1; border-radius: 6px; object-fit: cover; background: rgb(255 255 255 / .12); }
 .art.none { content-visibility: hidden; }
 #progress { position: absolute; inset: calc(100% + 12px) 0 auto; height: 5px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / .16); }
 #played { display: block; height: 100%; background: linear-gradient(95deg, #FF4F9A, #FFB03A); transform: scaleX(0); transform-origin: left; transition: transform .25s linear; }
-#n-art { width: 96px; border-radius: 10px; }
+#n-art { width: 120px; border-radius: 12px; }
 #n-title { font-size: clamp(28px, 2.7vw, 44px); font-weight: 600; line-height: 1.1; padding-bottom: .14em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #n-artist { font-size: clamp(18px, 1.6vw, 26px); line-height: 1.2; }
 #n-artist, #n-singer { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -186,6 +186,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 #side { display: flex; flex-direction: column; gap: 20px; }
 #scan { margin-top: auto; text-align: right; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 #scan > div { flex: 1; }
+#room-name { max-width: calc(clamp(220px, 14vw, 280px) - 106px); text-wrap: balance; margin: 0 0 3px auto; font: 400 16px/1.2 Righteous, Figtree, system-ui, sans-serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #scan img { display: block; width: 92px; flex: none; aspect-ratio: 1; border-radius: 8px; }
 #scan span { display: block; font-size: 20px; font-weight: 600; line-height: 1.2; }
 #scan #room-code { display: block; margin-right: -.08em; font-size: 28px; font-weight: 600; letter-spacing: .08em; line-height: 1.15; }
@@ -199,8 +200,9 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 .host .songs .words { flex: 1 1 0; min-width: 0; }
 /* One line each, so at least five songs fit even on a small laptop. */
 .host .songs li b, .host .songs li span, .host .songs li small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.host .songs b { font-size: 20px; line-height: 1.2; }
-.host .songs span { font-size: 17px; }
+.host .songs b { font-size: clamp(18px, 1.05vw, 20px); line-height: 1.25; }
+.host .songs span { font-size: clamp(15px, .9vw, 17px); }
+#party:not(.editing) #queue .art { width: 62px; border-radius: 8px; }
 .host .songs small { font-size: 14px; color: inherit; }
 .moves { flex: none !important; display: flex; gap: 6px; }
 .moves button { width: 44px; min-height: 44px; padding: 0; border-radius: 10px; background: rgb(255 255 255 / .14); }

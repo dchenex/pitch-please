@@ -12,7 +12,8 @@ let playerReady = false;
 const LOGO_NAME = 0.9375;
 const LOGO_EDGE = 0.0312;
 const LOGO_TOP = 0.3943;
-const COUNTDOWN = 5; // seconds the next singer gets to reach the microphone
+const COUNTDOWN = 10; // seconds the next singer gets to reach the microphone
+const BEEPS = 5; // it beeps from here down
 const LEAD = 3; // the video starts this many seconds before the countdown ends, and its sound fades in
 let started = false; // someone clicked start in this window, so later songs may start by themselves
 let held = false; // the host asked the countdown to wait
@@ -59,10 +60,12 @@ async function load(song) {
   $('video').replaceChildren(slot);
   player = new YT.Player(slot, {
     width: '100%', height: '100%', videoId: song.videoId,
-    playerVars: { autoplay: 1, playsinline: 1, rel: 0, origin: location.origin },
+    // No YouTube buttons over the words: pausing, skipping and the progress bar are under the video.
+    playerVars: { autoplay: 1, playsinline: 1, rel: 0, controls: 0, fs: 0, disablekb: 1, iv_load_policy: 3, origin: location.origin },
     events: {
       onReady: () => {
         playerReady = true;
+        if (lead && lead === playingId) quieten(); // the first song of this window
         if (!playingId) player.stopVideo();
         else if (playingId !== song.id) player.loadVideoById(loaded.videoId);
         else player.playVideo();
@@ -97,14 +100,15 @@ function full() {
   if (fade && playerReady) player.setVolume(fade.volume);
   fade = null;
 }
+function quieten() {
+  fade = { from: Date.now(), until: count.until, volume: player.getVolume() };
+  player.setVolume(0);
+}
 /** The next video starts under the end of the countdown, so a quiet opening is over sooner. */
 function early(song) {
   lead = song.id;
   render(); // YouTube wants its player in plain view whenever it plays
-  if (playerReady) {
-    fade = { from: Date.now(), until: count.until, volume: player.getVolume() };
-    player.setVolume(0);
-  }
+  if (playerReady) quieten();
   load(song).catch((error) => say(error.message));
 }
 
@@ -139,6 +143,7 @@ function render() {
   if (!room) return;
   const { now, queue, notice } = room;
   const settle = glide($('queue'));
+  text('room-name', room.name);
   const next = queue.find((song) => song.id === room.nextId);
   if (lead && (held || !started || now || next?.id !== lead)) lead = null;
   if (playingId && playingId !== pending && playingId !== lead && now?.id !== playingId) stop();
@@ -173,8 +178,8 @@ function render() {
   $('p-title').classList.toggle('long', (song?.title.length ?? 0) > 24);
   text('p-artist', song?.artist);
   text('p-singer', now ? `Sung by ${now.singer}` : next ? `Sung by ${next.singer}` : 'Scan the code and pick a song.');
-  $('play-next').hidden = !song;
-  $('play-next').textContent = now ? 'Play it from the top' : started ? 'Start now' : 'Start the song';
+  $('play-next').hidden = !song || Boolean(count); // the countdown is on its way already
+  $('play-next').textContent = now ? 'Play it from the top' : 'Start now';
 
   $('party').classList.toggle('editing', editing);
   $('edit').textContent = editing ? 'Done' : 'Edit';
@@ -186,8 +191,9 @@ function render() {
   const rows = queue.map((item, i) => row(item.id,
     sleeve(item),
     el('div', { className: 'words', title: [item.title, item.artist, item.singer].filter(Boolean).join(', ') }, el('b', {}, item.title),
-      item.artist && !editing ? el('span', {}, item.artist) : null,
-      el('small', {}, item.blocked ? `${item.singer}, picking another video` : editing && item.artist ? `${item.singer} · ${item.artist}` : item.singer)),
+      editing || item.blocked || !item.artist // who sings matters while arranging, or when it is all there is to say
+        ? el('small', {}, item.blocked ? `${item.singer}, picking another video` : [item.singer, item.artist].filter(Boolean).join(' · '))
+        : el('span', {}, item.artist)),
     editing ? el('div', { className: 'moves' },
       move(ICONS.up, `Move ${item.title} up`, i === 0, () => send('move', { id: item.id, index: i - 1 })),
       move(ICONS.down, `Move ${item.title} down`, i === queue.length - 1, () => send('move', { id: item.id, index: i + 1 })),
@@ -214,8 +220,6 @@ function start(song) {
   lead = null;
   pending = song.id;
   const sent = room.now ? send('play', { id: song.id }) : send('start', { id: song.id });
-  // Load right away: browsers only allow sound that begins with a click. After the
-  // first click this player may go on by itself.
   if (on) render();
   else { full(); load(song).catch((error) => say(error.message)); }
   starting = sent.catch(() => { if (playingId === song.id) stop(); }).then(() => {
@@ -229,12 +233,12 @@ $('play-next').onclick = () => {
   if (!song) return;
   started = true;
   try { audio ??= new AudioContext(); quiet(audio.resume()); } catch { /* no beeps, then */ } // sound needs a click first
+  if (!room.now) return hold(false); // every song gets the countdown, the first one too
   start(song);
   report();
 };
 $('n-art').onerror = () => $('n-art').classList.add('none');
 const hold = (on) => { held = on; count = null; render(); report(); };
-$('hold').onclick = () => hold(false);
 $('wait').onclick = () => hold(true);
 
 const coverOf = (song) => coverFor(host.code, song);
@@ -263,14 +267,14 @@ function countdown(next) {
   for (const id of ['n-count', 'wait']) $(id).hidden = !count;
   if (!count) $('n-count').textContent = '';
   else {
-    const words = `Starts in ${Math.max(1, Math.ceil((count.until - Date.now()) / 1000))}`;
+    const left = Math.max(1, Math.ceil((count.until - Date.now()) / 1000));
+    const words = `Starts in ${left}`;
     if ($('n-count').textContent !== words) {
       pop($('n-count'));
-      if (words !== 'Starts in 1') beep(); // the last second is silent, like on a film set before "action"
+      if (left <= BEEPS && left > 1) beep(); // the last second is silent, like on a film set before "action"
     }
     $('n-count').textContent = words;
   }
-  $('hold').hidden = !started || !held || Boolean(room.now) || !next;
 }
 setInterval(() => {
   if (!count) return;
@@ -335,13 +339,9 @@ function hear(view) {
   if (first || !cue) return;
   if (cue.type === 'paired') { unpair(); return say('Your phone is connected.'); }
   if (!started) return; // another window has the player
-  if (cue.type === 'hold' || cue.type === 'resume') return hold(cue.type === 'hold');
+  if (cue.type === 'hold') return hold(true);
+  if (cue.type === 'go' || cue.type === 'resume') return held && hold(false);
   const live = room.now && room.now.id === playingId;
-  if (cue.type === 'go') {
-    const song = room.now ?? room.queue.find((item) => item.id === room.nextId);
-    if (started && !live && song?.id === cue.song) start(song);
-    return;
-  }
   if (!live || room.now.id !== cue.song || !playerReady) return;
   if (cue.type === 'pause') player.pauseVideo();
   if (cue.type === 'play') player.playVideo();

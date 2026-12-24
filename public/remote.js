@@ -56,8 +56,9 @@ function render() {
   $('toggle').textContent = room.playing ? 'Pause' : 'Play';
   $('toggle').disabled = !screen?.started;
   $('between').hidden = Boolean(now) || !song || !screen?.started;
-  $('hold').textContent = screen?.held ? 'Resume' : 'Wait';
-  text('hint', song && !screen?.started && `Press "${now ? 'Play it from the top' : 'Start the song'}" on the big screen once. After that you can run everything from here.`);
+  $('go').hidden = !screen?.held; // it starts the countdown, so it is only there while none is running
+  $('hold').hidden = Boolean(screen?.held);
+  text('hint', song && !screen?.started && `Press "${now ? 'Play it from the top' : 'Start now'}" on the big screen once. After that you can run everything from here.`);
 
   $('next-title').hidden = !queue.length;
   const focus = document.activeElement?.dataset?.key;
@@ -80,7 +81,7 @@ function render() {
 
 $('toggle').onclick = () => cue(room.playing ? 'pause' : 'play');
 $('go').onclick = () => cue('go');
-$('hold').onclick = () => cue(room.screen?.held ? 'resume' : 'hold');
+$('hold').onclick = () => cue('hold');
 $('undo-button').onclick = () => { const { id } = removed; removed = null; quiet(send('undo', { id })); render(); };
 const resetSkip = confirmed($('finish'), () => quiet(send('finish', { id: about })));
 confirmed($('end'), () => api(`rooms/${host.code}/end`, { token: host.hostToken, body: {} }).then(over, (error) => {
