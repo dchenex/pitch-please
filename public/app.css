@@ -284,7 +284,12 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 #results button:not(.line)::before, #results button:not(.line)::after { content: ''; position: absolute; z-index: -1; inset: -7px; border-radius: 18px; background: var(--logo); opacity: 0; pointer-events: none; }
 #results button:not(.line)::after { inset: -4px; border-radius: 15px; background: var(--paper); }
 #results button:is(:active, .pressed)::before, #results button:is(:active, .pressed)::after { opacity: 1; }
-#l-list li > button.asking { width: auto; padding: 0 14px; background: #C62828; color: #fff; font-size: 15px; white-space: nowrap; }
+/* On their own list, a guest's three buttons sit together, and the arrows make room for the question. */
+#own .moves button { background: var(--quiet); border-radius: 12px; }
+#own li { gap: 6px; }
+#own li .words { margin-left: 8px; }
+#own li:has(> .asking) .moves { display: none; }
+:is(#l-list, #own-list) li > button.asking { width: auto; padding: 0 14px; background: #C62828; color: #fff; font-size: 15px; white-space: nowrap; }
 #l-list li:has(> .asking) > em { display: none; }
 .guest .songs .art { align-self: flex-start; }
 .guest .songs .words { min-width: 0; }
