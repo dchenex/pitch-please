@@ -1,4 +1,4 @@
-import { $, api, el, follow, latestOf, store } from './common.js';
+import { $, api, appear, el, follow, glide, ICONS, iconButton, latestOf, loadYouTube, store, sung } from './common.js';
 
 const code = location.pathname.slice(1).toUpperCase();
 const key = `pp-guest-${code}`;
@@ -12,6 +12,9 @@ let me = code ? store.get(key) : null;
 let room = null;
 $('to-host').hidden = !code || store.get('pp-remote')?.code !== code;
 let picking = null; // 'find' or 'confirm' while the guest is choosing
+let adding = false; // a song is on its way to the line
+let fresh = null; // the song that was just added, which flickers once
+let watching = false; // looking at the line without a song in it
 let swapping = null; // id of the waiting song being replaced; otherwise a pick is one more song
 const dropped = new Set(); // songs this guest took off the line
 let picked = null;
@@ -37,6 +40,7 @@ function show(id) {
   for (const section of document.querySelectorAll('section')) section.hidden = section.id !== id;
   if (shown !== id) scrollTo(0, 0);
   shown = id;
+  if (id === 'confirm') check(picked); else if (preview) endPreview();
 }
 
 function render() {
@@ -54,8 +58,8 @@ function render() {
   const later = songs.filter((song) => !up || song !== entry);
 
   if (before.songs?.some((id) => room.taken.includes(id) && !dropped.has(id))) say('The host took a song of yours off the line.');
-  if (swapping && !songs.some((song) => song.id === swapping)) { swapping = null; picking = null; }
-  if (up && !before.up) {
+  if (!adding && swapping && !songs.some((song) => song.id === swapping)) { swapping = null; picking = null; }
+  if (up && !before.up && !adding) {
     picking = null;
     swapping = null;
     try { navigator.vibrate?.([200, 100, 200]); } catch { /* not allowed until the first tap */ }
@@ -64,66 +68,65 @@ function render() {
   if (refused && !entry && !singing && !picking) swapping = refused.id;
   before = { up, refused: refused?.id, songs: songs.map((song) => song.id) };
 
-  $('spot').hidden = !singing && !entry;
+  $('spot').hidden = !singing && !entry && !room.now && !room.queue.length && !room.history.length;
   if (singing) $('spot-place').textContent = 'On stage';
   else if (entry) $('spot-place').textContent = up || room.queue.indexOf(entry) === 0 ? 'Next' : ordinal(room.queue.indexOf(entry) + 1);
-  $('spot').setAttribute('aria-label', 'See your place in line');
+  else $('spot-place').textContent = 'The line';
+  $('spot').classList.toggle('yours', Boolean(singing || entry));
+  $('spot').setAttribute('aria-label', 'See the line');
   const swap = songs.find((song) => song.id === swapping);
   problem($('find-note'), swap && (swap.blocked
     ? `"${swap.title}" won't play at this party. Pick another and you'll keep your spot.`
     : `Pick a song to replace "${swap.title}". You'll keep its spot.`));
   $('submit').textContent = swap ? 'Use this song' : 'Get in line';
-  for (const id of ['l', 'u', 'o']) $(`${id}-add`).hidden = later.length >= room.maxWaiting;
-  for (const id of ['u-later', 'o-later']) $(id).replaceChildren(...later.map((song) => waiting(song, `${ordinal(room.queue.indexOf(song) + 1)} in line`)));
+  $('l-add').hidden = later.length >= room.maxWaiting;
+  $('l-add').textContent = songs.length || singing ? 'Add another song' : 'Add a song';
+  if (entry || singing) watching = false;
 
-  if (singing && !picking) {
-    stage(room.now, 'The words are on the big screen.');
-    return show('onstage');
-  }
   if (picking === 'confirm') return show('confirm');
-  if (picking === 'find' || !entry) return show('find');
-  if (up) {
-    $('u-title').textContent = entry.title;
-    $('u-artist').textContent = entry.artist;
-    $('u-singer').textContent = `${entry.singer}, grab the mic. Your song is about to start.`;
-    $('yield').hidden = !room.queue.some((other, i) => i > room.queue.indexOf(entry) && !other.blocked && other.guestId !== me.id);
-    return show('up');
-  }
+  if (picking === 'find' || (!entry && !singing && !watching)) return show('find');
   const place = room.queue.indexOf(entry) + 1;
-  $('l-singer').textContent = `${entry.singer}, you're`;
-  $('l-place').textContent = place === 1 ? 'next' : `${ordinal(place)} in line`;
-  $('l-song').textContent = label(entry);
-  $('l-list').replaceChildren(
+  const [name, headline, about] = singing ? [`${room.now.singer},`, 'the stage is yours', `${room.now.title}. The words are on the big screen.`]
+    : up ? [`${entry.singer},`, "it's your turn", `Grab the mic. ${entry.title} is about to start.`]
+      : !entry ? [`${me.name}, you're`, 'not in line', 'Add a song to get a spot.']
+      : [`${entry.singer}, you're`, place === 1 ? 'next' : `${ordinal(place)} in line`, label(entry)];
+  if ($('l-place').textContent !== headline) appear($('l-place'));
+  $('l-singer').textContent = name;
+  $('l-place').textContent = headline;
+  $('l-song').textContent = about;
+  glide($('l-list'))([
     ...(room.now ? [waiting(room.now, 'Singing now')] : []),
     ...room.queue.map((song) => waiting(song, song.guestId === me.id ? 'You' : song.blocked ? 'Picking again' : ''))
-  );
+  ]);
+  sung(room.history, coverOf);
   show('line');
+  if (fresh) $('l-list').querySelector('.fresh')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
 /** One song in the line. The guest's own can be changed or taken off. */
 function waiting(song, tag) {
   const own = song.guestId === me.id && song.id !== room.now?.id;
-  return el('li', {},
-    el('img', { className: 'art', src: `/api/cover/${code}/${song.id}?v=${song.videoId}`, alt: '', onerror: (event) => event.target.classList.add('none') }),
+  const row = el('li', {},
+    el('img', { className: 'art', src: coverOf(song), alt: '', onerror: (event) => event.target.classList.add('none') }),
     el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer),
-    own ? el('div', { className: 'own' },
-      el('button', { type: 'button', className: 'line', 'aria-label': `Change ${song.title}`, onclick: () => pick(song.id) }, 'Change'),
-      el('button', { type: 'button', className: 'line', 'aria-label': `Remove ${song.title}`, onclick: (event) => tap(event.currentTarget, () => { dropped.add(song.id); return call('leave', { id: song.id }); }) }, 'Remove')) : null),
-  tag ? el('em', {}, tag) : null);
+      own ? el('div', { className: 'own' }, el('button', { type: 'button', className: 'line', 'aria-label': `Change ${song.title}`, onclick: () => pick(song.id) }, 'Change')) : null),
+    tag ? el('em', {}, tag) : null,
+    own ? iconButton(ICONS.remove, `Take ${song.title} off the line`, false, (event) => tap(event.currentTarget, () => { dropped.add(song.id); return call('leave', { id: song.id }); })) : null);
+  row.classList.toggle('yours', song.guestId === me.id);
+  row.classList.toggle('fresh', song.id === fresh);
+  row.dataset.id = song.id;
+  return row;
 }
+const coverOf = (song) => `/api/cover/${code}/${song.id}?v=${song.videoId}`;
 
 /** Opens the song picker, to add a song or to replace the one with this id. */
 function pick(id = null) {
+  watching = false;
   swapping = id;
   picking = 'find';
   render();
 }
 
-function stage(song, words) {
-  $('o-title').textContent = song.title;
-  $('o-artist').textContent = song.artist;
-  $('o-text').textContent = words;
-}
 const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 
 /** Runs one tap at a time and shows what went wrong, if anything. */
@@ -200,7 +203,6 @@ function ideas(message) {
 function choose(song) {
   picked = song;
   picking = 'confirm';
-  $('shot').src = `https://i.ytimg.com/vi/${song.videoId}/hqdefault.jpg`;
   $('song').value = song.title;
   $('artist').value = song.artist;
   $('fix').open = false;
@@ -209,6 +211,38 @@ function choose(song) {
   problem($('confirm-bad'));
   render();
 }
+
+/* The video on the confirm page is the real one, so guests can see for themselves that it plays. */
+
+let preview = null;
+const verdict = (message) => problem($('c-note'), message);
+function check({ videoId }) {
+  if (preview?.videoId === videoId) return;
+  endPreview();
+  const mine = preview = { videoId, player: null };
+  const slot = el('div');
+  $('shot').style.backgroundImage = `url(https://i.ytimg.com/vi/${videoId}/hqdefault.jpg)`;
+  $('shot').replaceChildren(slot);
+  verdict('Press play to check the video.');
+  loadYouTube().then((YT) => {
+    if (preview !== mine) return;
+    mine.player = new YT.Player(slot, {
+      width: '100%', height: '100%', videoId,
+      playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+      events: {
+        onStateChange: ({ data }) => { if (preview === mine && data === YT.PlayerState.PLAYING) verdict("It plays. You're all set."); },
+        // Only the errors that are about the video itself: gone, or not allowed outside YouTube.
+        onError: ({ data }) => { if (preview === mine) verdict([2, 100, 101, 150].includes(data) ? "This one won't play. Go back and pick another." : null); }
+      }
+    });
+  }, () => { if (preview === mine) verdict(); });
+}
+function endPreview() {
+  preview?.player?.destroy?.();
+  preview = null;
+  $('shot').replaceChildren();
+}
+
 function naming() {
   $('c-title').textContent = $('song').value;
   $('c-artist').textContent = $('artist').value;
@@ -293,13 +327,23 @@ $('search').addEventListener('submit', (event) => { event.preventDefault(); sear
 $('q').addEventListener('input', typed);
 $('clear').onclick = () => { $('q').value = ''; typed(); $('q').focus(); };
 for (const id of ['song', 'artist']) $(id).addEventListener('input', naming);
-for (const id of ['l-add', 'u-add', 'o-add']) $(id).onclick = () => pick();
-$('spot').onclick = () => { swapping = null; picking = null; render(); };
+$('l-add').onclick = () => pick();
+$('spot').onclick = () => { swapping = null; picking = null; watching = true; render(); };
 $('back').onclick = () => { picking = 'find'; render(); };
 $('swap').onclick = () => { [$('song').value, $('artist').value] = [$('artist').value, $('song').value]; naming(); };
 $('submit').onclick = () => tap($('submit'), async () => {
   if (!$('song').value.trim()) throw new Error('Add the name of the song.');
-  const view = await call('song', { replace: swapping, videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
+  const had = new Set(mine().map((song) => song.id));
+  adding = true;
+  $('submit').classList.add('chosen');
+  const sent = call('song', { replace: swapping, videoId: picked.videoId, title: $('song').value, artist: $('artist').value, partner: $('partner').value });
+  // The button flickers in the party's colors before the line shows the song in the same ones.
+  const view = await Promise.all([sent, new Promise((resolve) => setTimeout(resolve, 440))]).then(([answer]) => answer).finally(() => {
+    adding = false;
+    $('submit').classList.remove('chosen');
+  });
+  fresh = view.queue.find((song) => song.guestId === me.id && !had.has(song.id))?.id ?? swapping;
+  setTimeout(() => { fresh = null; }, 1300);
   picking = null;
   swapping = null;
   $('q').value = '';
@@ -308,8 +352,6 @@ $('submit').onclick = () => tap($('submit'), async () => {
   ideas();
   return view;
 }, (message) => problem($('confirm-bad'), message));
-$('leave').onclick = () => tap($('leave'), () => { for (const song of mine()) dropped.add(song.id); return call('leave'); });
-$('yield').onclick = () => tap($('yield'), () => call('yield'));
 
 async function begin() {
   if (!code) {

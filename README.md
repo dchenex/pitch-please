@@ -40,15 +40,16 @@ first, which don't count toward that limit, and remembers every search for a day
   Refreshing the host screen means one more click.
 - YouTube doesn't let every video play on other sites. The app leaves out the ones
   YouTube marks, skips any that still fail, and keeps the singer's place while they pick another.
-- If a video is stuck or is the wrong one, click **Edit**, then **Video won't play**. **Find a
-  replacement** plays the next version it can find (this needs search), or you can skip the song.
+- Phones keep a list of the last 50 songs under **Already sung**, including ones the host skipped.
+- Before adding a song, guests can play its video on their phone to check that it works. If YouTube
+  still refuses it on the big screen, the singer keeps their place and is asked to pick another.
 - Ads may play. The app doesn't cover or change YouTube's player.
 - Parties are saved in `data/`, so a restart doesn't lose the line. They are removed
   after two days without activity.
 
 ## Host controls on a phone
 
-On the big screen, press **Edit**, then **Use my phone**, and scan the code with your own phone. The code works once and runs out after 2 minutes. From the phone you can pause, skip, start or hold the next song, reorder and remove songs, find a replacement video, and end the party. The very first song still has to be started on the big screen, because browsers block sound until someone clicks there.
+On the big screen, press **Edit**, then **Use my phone**, and scan the code with your own phone. The code works once and runs out after 2 minutes. From the phone you can pause, skip, start or hold the next song, reorder and remove songs, and end the party. The very first song still has to be started on the big screen, because browsers block sound until someone clicks there.
 
 ## Develop
 

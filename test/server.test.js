@@ -36,9 +36,6 @@ test('a guest joins, picks a song, and the host plays it, live on every screen',
   assert.match((await reader.read()).value, /Mr\. Brightside/);
   const started = await call(`${room}/host`, { token: host.hostToken, body: { action: 'start', id: view.nextId } });
   assert.equal(started.data.now.singer, 'Ana');
-  assert.equal((await call(`${room}/search?q=queen`, { token: host.hostToken })).data.songs.length, 3);
-  const swap = { action: 'replace', id: view.nextId };
-  assert.equal((await call(`${room}/host`, { token: host.hostToken, body: { ...swap, videoId: 'nope' } })).status, 400);
   await reader.cancel();
 });
 

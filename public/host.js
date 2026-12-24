@@ -1,4 +1,4 @@
-import { $, api, confirmed, el, follow, ICONS, iconButton, latestOf, store } from './common.js';
+import { $, api, appear, confirmed, el, follow, glide, ICONS, iconButton, latestOf, loadYouTube, store } from './common.js';
 import { videoShades } from './color.js';
 
 let host = store.get('pp-host');
@@ -8,10 +8,6 @@ let removed = null;
 let playingId = null; // the song this window's player has loaded
 let player = null;
 let playerReady = false;
-let canSearch = false;
-let fixing = null; // 'ask' or 'find' while the host deals with a video that won't play
-let fixId = null;
-let turn = 0;
 // Where the letters sit inside logo.svg, as shares of the picture.
 const LOGO_NAME = 0.9375;
 const LOGO_EDGE = 0.0312;
@@ -37,10 +33,7 @@ function say(message, ms = 7000) {
 
 /* The YouTube player */
 
-const youtube = new Promise((resolve, reject) => {
-  window.onYouTubeIframeAPIReady = () => resolve(window.YT);
-  document.head.append(el('script', { src: 'https://www.youtube.com/iframe_api', onerror: () => reject(new Error("YouTube didn't load. Check the internet connection and refresh.")) }));
-});
+const youtube = loadYouTube();
 youtube.catch((error) => say(error.message, 60000));
 
 async function load(song) {
@@ -72,7 +65,6 @@ async function load(song) {
       },
       onError: async ({ data }) => {
         if (data === 153) return say(`YouTube won't play on this address. Open http://localhost:${location.port || 80}/host on this computer instead.`, 60000);
-        if (fixing) return; // the host is already choosing what to do
         const failed = playingId;
         await starting; // YouTube can refuse a video before the server has answered
         if (failed && room?.now?.id === failed && failed === playingId) quiet(send('blocked', { id: playingId }));
@@ -100,6 +92,12 @@ async function paint(song) {
   set('--panel', colors?.panel);
 }
 
+let showing = null; // what the panel or the bar under the video is about
+const row = (id, ...parts) => {
+  const item = el('li', {}, ...parts);
+  item.dataset.id = id;
+  return item;
+};
 const move = (path, name, disabled, work) => iconButton(path, name, disabled, () => quiet(work()));
 
 function text(id, value) {
@@ -110,23 +108,21 @@ function text(id, value) {
 function render() {
   if (!room) return;
   const { now, queue, notice } = room;
+  const settle = glide($('queue'));
   if (playingId && playingId !== pending && now?.id !== playingId) stop();
   const live = Boolean(now) && now.id === playingId;
-  if (fixing && (!live || now.id !== fixId)) fixing = null;
   const next = queue.find((song) => song.id === room.nextId);
   const song = now ?? next;
   paint(song);
 
   $('panel').hidden = live;
-  $('fix').hidden = !fixing;
-  $('fix-ask').hidden = fixing !== 'ask';
-  $('fix-find').hidden = fixing !== 'find';
-  $('controls').hidden = Boolean(fixing);
-  $('video').style.visibility = live && !fixing ? 'visible' : 'hidden';
-  $('now').hidden = !live;
+  $('video').style.visibility = live ? 'visible' : 'hidden';
+  $('now').hidden = !live && !editing; // the party can also be ended between songs
+  for (const node of [$('n-art').parentElement, $('progress'), $('toggle'), $('finish')]) node.hidden = !live;
   if (asked !== (live && now.id)) { asked = live && now.id; resetSkip(); } // never carry a "sure?" over to the next song
   if (live) {
     if ($('n-art').getAttribute('src') !== coverOf(now)) { $('n-art').classList.remove('none'); $('n-art').src = coverOf(now); }
+    if ($('n-title').textContent !== now.title) lines('');
     text('n-title', now.title);
     text('n-artist', now.artist);
     text('n-singer', `Sung by ${now.singer}`);
@@ -146,12 +142,11 @@ function render() {
   $('party').classList.toggle('editing', editing);
   $('edit').textContent = editing ? 'Done' : 'Edit';
   $('edit').setAttribute('aria-pressed', editing);
-  $('manage').hidden = !editing;
+  $('end').hidden = !editing;
   $('phone').hidden = !editing;
   if (!editing) unpair();
-  $('blocked').hidden = !live || Boolean(fixing);
   const focus = document.activeElement?.dataset?.key;
-  $('queue').replaceChildren(...queue.map((item, i) => el('li', {},
+  const rows = queue.map((item, i) => row(item.id,
     sleeve(item),
     el('div', { className: 'words', title: [item.title, item.artist, item.singer].filter(Boolean).join(', ') }, el('b', {}, item.title),
       item.artist && !editing ? el('span', {}, item.artist) : null,
@@ -161,8 +156,13 @@ function render() {
       move(ICONS.down, `Move ${item.title} down`, i === queue.length - 1, () => send('move', { id: item.id, index: i + 1 })),
       move(ICONS.remove, `Remove ${item.title}`, false, async () => { await send('remove', { id: item.id }); removed = item; render(); })
     ) : null
-  )));
-  if (!queue.length) $('queue').append(el('li', {}, el('div', { style: 'font-size:20px' }, 'Scan to add the first song.')));
+  ));
+  if (!queue.length) rows.push(row('empty', el('div', { style: 'font-size:20px' }, 'Scan to add the first song.')));
+  settle(rows);
+  if (showing !== (song?.id ?? '') + live) {
+    if (showing !== null) appear(...$(live ? 'now' : 'panel').children);
+    showing = (song?.id ?? '') + live;
+  }
   if (focus) document.querySelector(`[data-key="${CSS.escape(focus)}"]:not(:disabled)`)?.focus();
   $('undo').hidden = !removed;
   if (removed) $('undo-text').textContent = `Removed ${removed.title}`;
@@ -209,6 +209,15 @@ setInterval(() => {
   if (next && next.id === count.id && Date.now() >= count.until) start(next);
   else countdown(next);
 }, 200);
+/** How far along the song is. YouTube only tells when asked. */
+let measured = null; // the song the bar was last about
+setInterval(() => {
+  const live = playerReady && room?.now?.id === playingId && playingId;
+  if (!live) return;
+  if (measured !== live) { measured = live; $('played').style.transform = 'scaleX(0)'; return; }
+  const length = player.getDuration?.() || 0;
+  $('played').style.transform = `scaleX(${length ? Math.min(1, player.getCurrentTime() / length) : 0})`;
+}, 250);
 $('toggle').onclick = () => { if (playerReady) room.playing ? player.pauseVideo() : player.playVideo(); };
 
 /* The host's phone. It asks through the server, and this window, which has the player, does it. */
@@ -239,8 +248,7 @@ function hear(view) {
   }
   if (!live || room.now.id !== cue.song || !playerReady) return;
   if (cue.type === 'pause') player.pauseVideo();
-  if (cue.type === 'play') { fixing = null; render(); player.playVideo(); }
-  if (cue.type === 'find') { $('blocked').click(); $('f-find').click(); }
+  if (cue.type === 'play') player.playVideo();
 }
 
 let pairTimer = null;
@@ -261,76 +269,30 @@ $('phone').onclick = async () => {
   } catch (error) { say(error.message); }
 };
 
-/* When a video won't play: another version, or on to the next singer */
+/* Editing */
 
-$('blocked').onclick = () => {
-  if (!room.now) return;
-  fixing = 'ask';
-  fixId = room.now.id;
-  if (playerReady) player.pauseVideo(); // it is hidden while the host decides
-  $('f-title').textContent = `${room.now.title} won't play?`;
-  $('f-singer').textContent = `Sung by ${room.now.singer}`;
-  $('f-phone').textContent = `Let ${room.now.singer} pick on their phone`;
-  render();
-  $('f-find').focus();
-};
-$('f-cancel').onclick = () => { fixing = null; render(); if (playerReady) player.playVideo(); };
-$('f-skip').onclick = () => quiet(send('skip', { id: fixId }));
-$('f-phone').onclick = () => quiet(send('blocked', { id: fixId }));
-$('f-back').onclick = () => { turn++; fixing = 'ask'; render(); };
-$('f-find').onclick = () => {
-  fixing = 'find';
-  $('f-q').placeholder = canSearch ? 'Search, or paste a YouTube link' : 'Paste a YouTube link';
-  $('f-q').setAttribute('aria-label', $('f-q').placeholder);
-  $('f-q').value = '';
-  $('f-results').replaceChildren();
-  render();
-  const words = [room.now.title, room.now.artist].filter(Boolean).join(' ');
-  if (canSearch) look(words, room.now);
-  else {
-    $('f-results').append(el('a', { className: 'button line', target: '_blank', rel: 'noopener', href: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${words} karaoke`)}` }, 'Look on YouTube, then paste the link above'));
-    $('f-q').focus();
+/** Holds the song title to the lines it has now, so nothing under the video moves while it shrinks. */
+const lines = (count) => { $('n-title').style.webkitLineClamp = count; };
+let closing = null;
+$('edit').onclick = () => {
+  if (closing) return;
+  const flip = () => {
+    closing = null;
+    $('party').classList.remove('closing');
+    editing = !editing;
+    removed = null;
+    render();
+    if (!editing) setTimeout(() => { if (!editing) lines(''); }, 350); // once the video is full size again
+  };
+  if (!editing) {
+    const title = $('n-title');
+    if (title.offsetHeight) lines(title.offsetHeight > parseFloat(getComputedStyle(title).fontSize) * 1.8 ? 2 : 1);
+    return flip();
   }
+  // The buttons fade first, then the video takes its room back.
+  $('party').classList.add('closing');
+  closing = setTimeout(flip, 140);
 };
-$('f-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const words = $('f-q').value.trim();
-  if (words) look(words);
-});
-
-const plain = (value) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-
-/** Finds videos. Given the song to replace, it plays the next version of it without asking. */
-async function look(words, song = null) {
-  const mine = ++turn;
-  const note = (message) => $('f-results').replaceChildren(el('p', {}, message));
-  const link = /youtu\.?be/i.test(words) && /[/.]/.test(words);
-  note(link ? 'Checking that link...' : 'Looking for other versions...');
-  try {
-    const path = link ? `lookup?link=${encodeURIComponent(words)}` : `search?q=${encodeURIComponent(words)}`;
-    const found = await api(`rooms/${host.code}/${path}`, { token: host.hostToken });
-    if (mine !== turn || fixing !== 'find') return;
-    if (link) return replace(found);
-    const songs = found.songs.filter((item) => item.videoId !== room.now.videoId).slice(0, 12);
-    // The server leaves out videos that already failed, so asking again moves on to the next one.
-    const next = song && songs.find((item) => ` ${plain(`${item.title} ${item.videoTitle ?? ''}`)} `.includes(` ${plain(song.title)} `));
-    if (next) return replace({ videoId: next.videoId, title: song.title, artist: song.artist });
-    if (!songs.length) return note('No other version found. Try other words, or paste a link.');
-    $('f-results').replaceChildren(...songs.map((item) => el('button', { type: 'button', onclick: () => replace(item) },
-      el('img', { src: `https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg`, alt: '' }),
-      el('span', {}, el('b', {}, item.title), el('small', {}, [item.artist, item.channel].filter(Boolean).join(', '))))));
-  } catch (error) { if (mine === turn) note(error.message); }
-}
-
-async function replace({ videoId, title, artist }) {
-  try { await send('replace', { id: fixId, videoId, title, artist }); } catch { return; }
-  if (!room.now) return;
-  fixing = null;
-  load(room.now).catch((error) => say(error.message));
-  render();
-}
-
-$('edit').onclick = () => { editing = !editing; removed = null; render(); };
 $('undo-button').onclick = () => { const { id } = removed; removed = null; quiet(send('undo', { id })); render(); };
 const resetSkip = confirmed($('finish'), () => room.now && quiet(send('finish', { id: room.now.id })));
 confirmed($('end'), () => api(`rooms/${host.code}/end`, { token: host.hostToken, body: {} }).then(leave, (error) => {
@@ -390,7 +352,6 @@ function celebrate(name) {
 async function open() {
   const info = await api(`rooms/${host.code}/host`, { token: host.hostToken });
   const { joinUrl } = info;
-  canSearch = info.canSearch;
   $('room-code').textContent = host.code;
   $('address').textContent = new URL(joinUrl).host;
   $('qr').src = `/api/rooms/${host.code}/qr.svg`;

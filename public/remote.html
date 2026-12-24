@@ -22,13 +22,12 @@
       <div class="playing"><img id="art" class="art" alt=""><div><p id="title" class="big"></p><p id="artist" class="mid"></p><p id="singer"></p></div></div>
       <p id="hint" hidden></p>
       <div class="row" id="live"><button class="main" id="toggle"></button><button id="finish">Skip song</button></div>
-      <button class="line" id="bad">Video won't play</button>
-      <div id="bad-more" hidden><button class="line" id="find">Find a replacement</button><button class="line" id="singer-picks"></button></div>
       <div class="row" id="between"><button class="main" id="go">Start now</button><button class="line" id="hold"></button></div>
     </div>
     <h2 id="next-title">Up next</h2>
     <ol class="songs" id="queue"></ol>
     <div id="undo" role="status" hidden><span id="undo-text"></span><button id="undo-button">Undo</button></div>
+    <details class="sung" id="sung" hidden><summary id="sung-count"></summary><ol class="songs" id="history"></ol></details>
     <button class="danger push" id="end">End the party</button>
   </div>
 </section>

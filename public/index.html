@@ -44,8 +44,8 @@
 </section>
 
 <section id="confirm" hidden>
-  <img id="shot" alt="">
-  <button id="back" aria-label="Back to songs"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3L5.5 10L12.5 17"/></svg></button>
+  <div class="crumb"><button id="back" aria-label="Back to songs"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3L5.5 10L12.5 17"/></svg></button><p id="c-note" role="status" hidden></p></div>
+  <div id="shot"></div>
   <div class="pad grow">
     <div class="playing"><img id="c-art" class="art" alt="" hidden><div><p id="c-title" class="big"></p><p id="c-artist" class="mid"></p></div></div>
     <details id="fix"><summary>Fix the song or artist</summary>
@@ -61,24 +61,11 @@
 
 <section id="line" hidden>
   <div class="place pad" style="gap:4px"><p id="l-singer" style="font-size:18px;font-weight:700"></p><h1 id="l-place"></h1><p id="l-song" style="font-size:17px;margin-top:6px"></p></div>
-  <ol class="songs grow" id="l-list"></ol>
-  <div class="pad bar"><div class="row"><button class="main" id="l-add">Add another song</button><button class="line" id="leave">Leave the line</button></div></div>
+  <ol class="songs" id="l-list"></ol>
+  <details class="sung" id="sung" hidden><summary id="sung-count"></summary><ol class="songs" id="history"></ol></details>
+  <div class="pad bar push"><button class="main" id="l-add">Add another song</button></div>
 </section>
 
-<section id="up" hidden>
-  <div class="pad grow" style="padding-top:56px">
-    <h1>You're up!</h1>
-    <div><p id="u-title" class="big"></p><p id="u-artist" class="mid"></p></div>
-    <p id="u-singer" style="font-size:18px"></p>
-    <button class="line push" id="yield">Let one person go first</button>
-    <button class="line" id="u-add">Add another song</button>
-    <ol class="songs mine" id="u-later" aria-label="Your next songs"></ol>
-  </div>
-</section>
-
-<section id="onstage" hidden>
-  <div class="pad grow" style="padding-top:56px"><h1>The stage is yours</h1><div><p id="o-title" class="big"></p><p id="o-artist" class="mid"></p></div><p id="o-text" style="font-size:18px"></p><ol class="songs mine" id="o-later" aria-label="Your next songs"></ol><button class="line push" id="o-add">Add another song</button></div>
-</section>
 </main>
 <div class="toast" id="toast" role="status" hidden></div>
 <script type="module" src="/guest.js"></script>
