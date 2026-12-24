@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Pitch, Please</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="guest">
+<main>
+<section id="welcome">
+  <div class="pad" style="padding-top:18dvh"><h1 class="brand">Pitch, Please</h1></div>
+  <form id="join" class="pad grow" hidden>
+    <p id="where" style="font-size:20px;font-weight:700"></p>
+    <label>What should we call you on stage?<input id="name" maxlength="18" autocomplete="given-name" placeholder="Your name"></label>
+    <p class="bad" role="alert" id="join-bad" hidden></p>
+    <button class="main">Find a song</button>
+    <p style="font-size:14px">No app and no account needed.</p>
+  </form>
+  <form id="enter" class="pad grow" hidden>
+    <p id="over" style="font-size:20px;font-weight:700" hidden>That party has ended. Thanks for singing!</p>
+    <label>Enter the four letters on the big screen<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"></label>
+    <p class="bad" role="alert" id="code-bad" hidden></p>
+    <button class="main">Join the party</button>
+    <a href="/host" style="color:inherit;padding:10px 0">Hosting? Start a party</a>
+  </form>
+</section>
+
+<section id="find" hidden>
+  <div class="finder">
+    <form id="search" role="search">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13L18 18"/></svg>
+      <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search songs or paste a YouTube link" placeholder="Song, artist or YouTube link">
+      <button type="button" id="clear" aria-label="Clear search" hidden><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2L14 14M14 2L2 14"/></svg></button>
+    </form>
+    <button id="spot" hidden><span id="spot-place"></span></button>
+  </div>
+  <p id="find-note" role="status" hidden></p>
+  <div id="results" aria-live="polite"></div>
+</section>
+
+<section id="confirm" hidden>
+  <img id="shot" alt="">
+  <button id="back" aria-label="Back to songs"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3L5.5 10L12.5 17"/></svg></button>
+  <div class="pad grow">
+    <div><p id="c-title" class="big"></p><p id="c-artist" class="mid"></p></div>
+    <details id="fix"><summary>Fix the song or artist</summary>
+      <div><label>Song<input id="song" maxlength="120" autocomplete="off"></label>
+      <label>Artist<input id="artist" maxlength="80" autocomplete="off"></label>
+      <button class="line" id="swap">Swap them</button></div>
+    </details>
+    <label>Singing with someone?<input id="partner" maxlength="18" autocomplete="off" placeholder="Their name (optional)"></label>
+    <p class="bad" role="alert" id="confirm-bad" hidden></p>
+    <button class="main push" id="submit">Get in line</button>
+  </div>
+</section>
+
+<section id="line" hidden>
+  <div class="place pad" style="gap:4px"><p id="l-singer" style="font-size:18px;font-weight:700"></p><h1 id="l-place"></h1><p id="l-song" style="font-size:17px;margin-top:6px"></p></div>
+  <ol class="songs grow" id="l-list"></ol>
+  <div class="pad"><div class="row"><button class="main" id="change">Change song</button><button class="line" id="leave">Leave the line</button></div></div>
+</section>
+
+<section id="up" hidden>
+  <div class="pad grow" style="padding-top:56px">
+    <h1>You're up!</h1>
+    <div><p id="u-title" class="big"></p><p id="u-artist" class="mid"></p></div>
+    <p id="u-singer" style="font-size:18px"></p>
+    <button class="main push" id="coming">I'm on my way</button>
+    <button class="line" id="yield">Let one person go first</button>
+  </div>
+</section>
+
+<section id="onstage" hidden>
+  <div class="pad grow" style="padding-top:56px"><h1>The stage is yours</h1><div><p id="o-title" class="big"></p><p id="o-artist" class="mid"></p></div><p id="o-text" style="font-size:18px"></p></div>
+</section>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="/guest.js"></script>
+</body>
+</html>

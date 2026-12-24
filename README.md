@@ -1,2 +1,48 @@
-# pitch-please
-Karaoke queue for parties
+# Pitch, Please (beta)
+
+A karaoke queue for parties. The host screen plays karaoke videos from YouTube on
+a TV or laptop. Guests scan a code, pick a song on their phones and get in line.
+
+## Run it at home
+
+You need [Node.js](https://nodejs.org) 20.12 or newer on the computer that plays the videos.
+
+```sh
+npm install
+npm start
+```
+
+1. On that computer, open <http://localhost:3000/host> and start the party. Use
+   `localhost` here, because YouTube may refuse to play on a numbered address.
+2. Guests join the same Wi-Fi and scan the code on the screen.
+
+If phones can't connect, allow Node.js through the computer's firewall, and check
+that the Wi-Fi isn't a guest network that keeps devices apart.
+
+## Turn on search and playlists
+
+Pasting YouTube links works right away. Search and the karaoke channels' playlists
+need a free YouTube API key:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/library/youtube.googleapis.com),
+   create a project and enable **YouTube Data API v3**.
+2. Under **Credentials**, create an API key and restrict it to that API.
+3. Copy `.env.example` to `.env`, add the key as `YOUTUBE_API_KEY`, and restart.
+
+Google allows 100 searches a day. The app looks through the channels' playlists
+first, which don't count toward that limit, and remembers every search for a day.
+
+## Good to know
+
+- To finish, click **Edit**, then **End the party** twice. That ends it on every phone too.
+- The host has to click **Start the song**, because browsers block sound until someone clicks.
+- YouTube doesn't let every video play on other sites. The app leaves out the ones
+  YouTube marks, skips any that still fail, and keeps the singer's place while they pick another.
+- Ads may play. The app doesn't cover or change YouTube's player.
+- Parties are saved in `data/`, so a restart doesn't lose the line. They are removed
+  after two days without activity.
+
+## Develop
+
+`npm test` runs the tests. They need no key and no internet. There is no build step:
+`lib/` is the server and `public/` is what browsers load.
