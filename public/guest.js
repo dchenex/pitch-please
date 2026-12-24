@@ -232,7 +232,7 @@ async function browse(shelf) {
 async function loadShelves() {
   if (!me?.canSearch) return;
   shelves = await api(`rooms/${code}/playlists`, { token: me.token }).catch(() => { setTimeout(loadShelves, 20000); return []; });
-  if (shelves.length) featured = await api(`rooms/${code}/playlists?id=${encodeURIComponent(shelves[0].id)}`, { token: me.token }).catch(() => []);
+  featured = shelves[0]?.songs ?? [];
   if (!$('q').value && $('results').dataset.view === 'ideas') ideas();
 }
 
@@ -242,7 +242,7 @@ function ideas(message) {
   if (me?.canSearch && !shelves) return fill('ideas', bad, el('p', { className: 'wait' }, 'Getting song ideas...'));
   if (shelves?.length) {
     return fill('ideas', bad,
-      featured.length > 0 && [el('h2', { className: 'small' }, shelves[0].title), el('div', { className: 'strip' }, featured.slice(0, 12).map(cover))],
+      featured.length > 0 && [el('h2', { className: 'small' }, shelves[0].title), el('div', { className: 'strip' }, featured.map(cover))],
       el('h2', { className: 'small' }, 'YouTube playlist recommendations'),
       el('div', { className: 'tiles' }, shelves.map((shelf) =>
         el('button', { type: 'button', className: 'tile', onclick: () => browse(shelf) }, art(shelf.videoId, 'hq'), el('b', {}, shelf.title), el('span', {}, shelf.channel), el('span', {}, count(shelf.count))))),
