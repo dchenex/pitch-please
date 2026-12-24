@@ -152,7 +152,7 @@ test('playlists leave out channels and videos that cannot be embedded', async ()
   const { fetch, calls } = fakeYouTube();
   const library = new Library({ youtube: new YouTube({ key: 'k', fetch }), channels: ['good', 'blocked', '@gone'] });
   const lists = await library.playlists({});
-  assert.deepEqual(lists.map((l) => [l.channel, l.count]), [['good', 4]]);
+  assert.deepEqual(lists.map((l) => [l.channel, l.count]), [['good', 4], ['good', 4]]);
   assert.equal((await library.playlist('good-hits', {})).length, 4);
   const before = calls.length;
   await library.playlists({});
@@ -165,6 +165,8 @@ test('songs already in the playlists cost no search, until someone asks for more
   const searches = () => calls.filter((c) => c.path === 'search').length;
   const local = await library.search('queen karaoke', {});
   assert.equal(local.songs.length, 3);
+  assert.deepEqual((await library.instant('que', {})).map((s) => s.title), ['Killer Queen', 'Dancing Queen', 'Bohemian Rhapsody']);
+  assert.deepEqual(await library.instant('the', {}), []);
   assert.equal(local.more, true);
   assert.equal(searches(), 0);
   assert.equal((await library.search('queen', {}, true)).more, false);

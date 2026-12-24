@@ -106,7 +106,8 @@ function render() {
     text('n-title', now.title);
     text('n-artist', now.artist);
     text('n-singer', `Sung by ${now.singer}`);
-    $('toggle').textContent = room.playing ? 'Pause' : 'Play';
+    $('toggle').setAttribute('aria-label', room.playing ? 'Pause' : 'Play');
+    $('toggle-icon').setAttribute('d', room.playing ? 'M6 4H10V20H6ZM14 4H18V20H14Z' : 'M6 3L21 12L6 21Z');
   }
   text('p-note', notice && `${notice.title} wouldn't play here. ${notice.singer}, pick another on your phone.`);
   text('p-lead', now ? 'Paused song' : next ? 'Next song' : '');
@@ -117,9 +118,10 @@ function render() {
   $('play-next').hidden = !song;
   $('play-next').textContent = now ? 'Play it from the top' : 'Start the song';
 
-  $('edit').textContent = editing ? 'Done' : 'Edit line';
+  $('edit').textContent = editing ? 'Done' : 'Edit';
   $('edit').setAttribute('aria-pressed', editing);
-  $('end').hidden = !editing;
+  $('manage').hidden = !editing;
+  $('blocked').hidden = !live;
   const focus = document.activeElement?.dataset?.key;
   $('queue').replaceChildren(...queue.map((item, i) => el('li', {},
     el('div', {}, el('b', {}, item.title), item.artist ? el('span', {}, item.artist) : null,
@@ -130,7 +132,7 @@ function render() {
       move('remove', 'M3 3L15 15M15 3L3 15', `Remove ${item.title}`, false, async () => { await send('remove', { id: item.id }); removed = item; render(); })
     ) : null
   )));
-  if (!queue.length) $('queue').append(el('li', {}, el('div', { style: 'font-size:20px' }, 'Nobody is waiting. The next scan goes straight to the front.')));
+  if (!queue.length) $('queue').append(el('li', {}, el('div', { style: 'font-size:20px' }, 'Scan to add the first song.')));
   if (focus) document.querySelector(`[data-key="${CSS.escape(focus)}"]:not(:disabled)`)?.focus();
   $('undo').hidden = !removed;
   if (removed) $('undo-text').textContent = `Removed ${removed.title}`;

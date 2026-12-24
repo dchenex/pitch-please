@@ -26,7 +26,7 @@ export function fakeYouTube({ jpeg = Buffer.from('jpeg') } = {}) {
     if (path === 'search') return reply({ items: [{ id: { videoId: 'ccccccccccc' } }, { id: { videoId: 'aaaaaaaaaa5' } }] });
     if (path === 'videos') return reply({ items: VIDEOS.filter((v) => q.id.split(',').includes(v.id)) });
     if (path === 'channels') return reply({ items: q.forHandle === '@gone' ? [] : [{ id: q.id ?? `id${q.forHandle}`, snippet: { title: q.id ?? q.forHandle } }] });
-    if (path === 'playlists') return reply({ items: [{ id: `${q.channelId}-hits`, snippet: { title: 'Party hits' }, contentDetails: { itemCount: 6 } }, { id: `${q.channelId}-tiny`, snippet: { title: 'Tiny' }, contentDetails: { itemCount: 1 } }] });
+    if (path === 'playlists') return reply({ items: [{ id: `${q.channelId}-hits`, snippet: { title: 'Party hits' }, contentDetails: { itemCount: 6 } }, { id: `${q.channelId}-old`, snippet: { title: 'Old favorites' }, contentDetails: { itemCount: 6 } }, { id: `${q.channelId}-tiny`, snippet: { title: 'Tiny' }, contentDetails: { itemCount: 1 } }] });
     if (path === 'playlistItems') {
       const start = q.playlistId.includes('blocked') ? 'b' : 'a';
       return reply({ items: VIDEOS.filter((v) => v.id.startsWith(start)).map((v) => ({ contentDetails: { videoId: v.id } })) });
