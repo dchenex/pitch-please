@@ -114,8 +114,6 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 .songs b { display: block; font-weight: 600; font-size: 18px; line-height: 1.25; }
 .songs span { display: block; font-size: 16px; }
 .songs small { display: block; font-size: 14px; }
-.songs .own { display: flex; gap: 8px; margin-top: 8px; }
-.songs .own button { min-height: 44px; padding: 0 14px; font-size: 15px; }
 .bar { position: sticky; bottom: 0; background: var(--paper); }
 .songs em { flex: none; font-style: normal; font-weight: 500; font-size: 14px; color: var(--soft); }
 .toast { position: fixed; inset: auto 16px calc(16px + env(safe-area-inset-bottom)); max-width: 488px; margin: auto; padding: 14px 18px; border-radius: 14px; font-weight: 600; z-index: 5; }

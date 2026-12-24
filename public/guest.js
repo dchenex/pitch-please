@@ -78,12 +78,10 @@ function render() {
   $('spot').classList.toggle('yours', Boolean(singing || entry));
   $('spot').setAttribute('aria-label', 'See the line');
   const swap = songs.find((song) => song.id === swapping);
-  problem($('find-note'), swap && (swap.blocked
-    ? `"${swap.title}" won't play at this party. Pick another and you'll keep your spot.`
-    : `Pick a song to replace "${swap.title}". You'll keep its spot.`));
+  problem($('find-note'), swap && `"${swap.title}" won't play at this party. Pick another and you'll keep your spot.`);
   $('submit').textContent = swap ? 'Use this song' : 'Get in line';
-  $('l-add').hidden = later.length >= room.maxWaiting;
-  $('l-add').textContent = songs.length || singing ? 'Add another song' : 'Add a song';
+  $('l-add').hidden = !refused && later.length >= room.maxWaiting;
+  $('l-add').textContent = refused ? 'Pick another video' : songs.length || singing ? 'Add another song' : 'Add a song';
   if (entry || singing) watching = false;
 
   if (picking === 'confirm') return show('confirm');
@@ -106,13 +104,12 @@ function render() {
   if (fresh) $('l-list').querySelector('.fresh')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
-/** One song in the line. The guest's own can be changed or taken off. */
+/** One song in the line. The guest's own can be taken off. */
 function waiting(song, tag) {
   const own = song.guestId === me.id && song.id !== room.now?.id;
   const row = el('li', {},
     el('img', { className: 'art', src: coverOf(song), alt: '', onerror: (event) => event.target.classList.add('none') }),
-    el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer),
-      own ? el('div', { className: 'own' }, el('button', { type: 'button', className: 'line', 'aria-label': `Change ${song.title}`, onclick: () => pick(song.id) }, 'Change')) : null),
+    el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer)),
     tag ? el('em', {}, tag) : null,
     own ? leaving(song) : null);
   row.classList.toggle('yours', song.guestId === me.id);
@@ -370,7 +367,7 @@ $('search').addEventListener('submit', (event) => { event.preventDefault(); sear
 $('q').addEventListener('input', typed);
 $('clear').onclick = () => { $('q').value = ''; typed(); $('q').focus(); };
 for (const id of ['song', 'artist']) $(id).addEventListener('input', naming);
-$('l-add').onclick = () => tap($('l-add'), () => flash($('l-add')).then(() => pick()));
+$('l-add').onclick = () => tap($('l-add'), () => flash($('l-add')).then(() => pick(mine().find((song) => song.blocked)?.id)));
 $('spot').onclick = () => { swapping = null; picking = null; watching = true; render(); };
 $('back').onclick = () => { picking = 'find'; render(); };
 $('swap').onclick = () => { [$('song').value, $('artist').value] = [$('artist').value, $('song').value]; naming(); };
