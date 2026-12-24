@@ -103,7 +103,9 @@ function render() {
 /** One song in the line. The guest's own can be changed or taken off. */
 function waiting(song, tag) {
   const own = song.guestId === me.id && song.id !== room.now?.id;
-  return el('li', {}, el('div', {}, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer),
+  return el('li', {},
+    el('img', { className: 'art', src: `/api/cover/${code}/${song.id}?v=${song.videoId}`, alt: '', onerror: (event) => event.target.classList.add('none') }),
+    el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer),
     own ? el('div', { className: 'own' },
       el('button', { type: 'button', className: 'line', 'aria-label': `Change ${song.title}`, onclick: () => pick(song.id) }, 'Change'),
       el('button', { type: 'button', className: 'line', 'aria-label': `Remove ${song.title}`, onclick: (event) => tap(event.currentTarget, () => { dropped.add(song.id); return call('leave', { id: song.id }); }) }, 'Remove')) : null),
