@@ -203,18 +203,19 @@ const coverOf = (song) => coverFor(host.code, song);
 const sleeve = (song) => el('img', { className: 'art', src: coverOf(song), alt: '', onerror: (event) => event.target.classList.add('none') });
 
 let audio;
-/** A short, soft beep for the last seconds of the countdown. */
-function beep(pitch) {
+/** The beep of a film's countdown leader: a clean 1000 Hz tone, cut short. */
+function beep() {
   if (audio?.state !== 'running') return;
   const at = audio.currentTime;
-  const tone = new OscillatorNode(audio, { frequency: pitch });
+  const tone = new OscillatorNode(audio, { frequency: 1000 });
   const volume = new GainNode(audio, { gain: 0 });
-  volume.gain.linearRampToValueAtTime(.18, at + .01);
-  volume.gain.setValueAtTime(.18, at + .09);
-  volume.gain.linearRampToValueAtTime(0, at + .16);
+  volume.gain.setValueAtTime(0, at);
+  volume.gain.linearRampToValueAtTime(.2, at + .004); // the tiny ramps keep it from clicking
+  volume.gain.setValueAtTime(.2, at + .08);
+  volume.gain.linearRampToValueAtTime(0, at + .086);
   tone.connect(volume).connect(audio.destination);
   tone.start(at);
-  tone.stop(at + .17);
+  tone.stop(at + .09);
 }
 
 /** Between songs: counts down for the next singer, and starts over if someone else is next. */
@@ -222,12 +223,12 @@ function countdown(next) {
   if (!started || held || pending || room.now || !next) count = null;
   else if (count?.id !== next.id) count = { id: next.id, until: Date.now() + COUNTDOWN * 1000 };
   $('p-count').hidden = !count;
-  if (count) {
+  if (!count) $('p-count').textContent = '';
+  else {
     const words = `Starts in ${Math.max(1, Math.ceil((count.until - Date.now()) / 1000))}`;
     if ($('p-count').textContent !== words) {
       pop($('p-count'));
-      const left = Number(words.match(/\d+/)[0]);
-      if (left <= 3) beep(left === 1 ? 1175 : 784);
+      if (words !== 'Starts in 1') beep(); // the last second is silent, like on a film set before "action"
     }
     $('p-count').textContent = words;
   }
@@ -239,7 +240,7 @@ setInterval(() => {
   const next = room.queue.find((item) => item.id === room.nextId);
   if (next && next.id === count.id && Date.now() >= count.until) start(next);
   else countdown(next);
-}, 200);
+}, 40); // often enough for the beeps to sound even
 /** How far along the song is. YouTube only tells when asked. */
 let measured = null; // the song the bar was last about
 setInterval(() => {
