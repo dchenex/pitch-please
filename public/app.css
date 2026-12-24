@@ -145,6 +145,7 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; }
 .controls #toggle:hover { background: rgb(255 255 255 / .14); }
 #side { display: flex; flex-direction: column; gap: 20px; }
 #scan { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+#scan > div { flex: 1; }
 #scan img { display: block; width: 92px; flex: none; aspect-ratio: 1; border-radius: 8px; }
 #scan span { display: block; font-size: 20px; font-weight: 600; line-height: 1.2; }
 #scan #room-code { display: block; font-size: 28px; font-weight: 600; letter-spacing: .08em; line-height: 1.15; }
