@@ -33,11 +33,14 @@ need a free YouTube API key:
 3. Copy `.env.example` to `.env`, add the key as `YOUTUBE_API_KEY`, and restart.
 
 Google allows 100 searches a day. The app looks through the channels' playlists
-first, which don't count toward that limit, and remembers every search for a day.
+first, which don't count toward that limit, and only searches YouTube when nothing there matches or a guest presses
+**Search all of YouTube**. It remembers every search for a day.
 
 ## Good to know
 
 - To finish, click **Edit**, then **End the party**, then **Are you sure?** That ends it on every phone too.
+  The big screen and the phones then show what everyone sang, and **Save the list** on a phone keeps it. The party's link
+  shows the list for two days. Skipped songs are on it as well.
 - The host clicks **Start now** once, because browsers block sound until someone clicks. Every song
   then starts after a 8-second countdown, without another click. Its video begins under the last 4
   seconds, with the sound fading in, so a quiet opening is over sooner. **Wait** stops the countdown

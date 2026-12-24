@@ -1,4 +1,4 @@
-import { $, api, appear, confirmed, el, follow, glide, ICONS, iconButton, coverFor, latestOf, loadYouTube, pause, pop, store, dock } from './common.js';
+import { $, api, appear, confirmed, el, follow, glide, ICONS, iconButton, coverFor, latestOf, loadYouTube, pause, pop, recapOf, store, dock } from './common.js';
 import { pictureShades } from './color.js';
 
 let host = store.get('pp-host');
@@ -399,9 +399,59 @@ const resetSkip = confirmed($('finish'), () => room.now && quiet(send('finish', 
 confirmed($('end'), () => api(`rooms/${host.code}/end`, { token: host.hostToken, body: {} }).then(leave, (error) => {
   if (error.status === 404) leave(); else say(error.message);
 }));
-function leave() {
+let leaving = null;
+/** The party is over, here or from the host's phone. Shows what was sung, if anything was. */
+const leave = () => { leaving ??= wrap().then((shown) => shown || location.reload()); };
+$('again').onclick = () => location.reload();
+
+async function wrap() {
+  const { code } = host;
   store.drop('pp-host');
-  location.reload();
+  started = false;
+  count = null;
+  stop();
+  const recap = await recapOf(code);
+  if (!recap) return false;
+  room = null;
+  paint(null);
+  dock(null);
+  $('toast').hidden = true;
+  $('intro')?.remove();
+  text('w-name', recap.name);
+  $('w-count').textContent = `${recap.songs.length} ${recap.songs.length === 1 ? 'song' : 'songs'} tonight. Thanks for singing!`;
+  $('w-list').replaceChildren(...recap.songs.map((song) => el('li', {},
+    el('img', { className: 'art', src: coverFor(code, song), alt: '', onerror: (event) => event.target.classList.add('none') }),
+    el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer)))));
+  $('start').hidden = true;
+  $('party').hidden = true;
+  $('wrap').hidden = false;
+  appear(...$('wrap').children);
+  roll($('w-list'));
+  return true;
+}
+
+/** Rolls slowly through a list too long for the screen, like credits, until someone scrolls it. */
+function roll(list) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const SPEED = 30; // pixels a second
+  let rest = performance.now() + 4000;
+  let last = 0;
+  let at = 0; // finer than what the page scrolls by, so the pace stays even
+  let rolling = true;
+  const step = (now) => {
+    if (!rolling) return;
+    requestAnimationFrame(step);
+    const passed = Math.min(100, now - last);
+    last = now;
+    const end = list.scrollHeight - list.clientHeight;
+    if (now < rest || end <= 0) return;
+    if (at >= end) { at = 0; list.scrollTo({ top: 0, behavior: 'smooth' }); rest = now + 6000; return; }
+    at = Math.min(end, at + SPEED * passed / 1000);
+    list.scrollTop = at;
+    if (at >= end) rest = now + 5000;
+  };
+  requestAnimationFrame(step);
+  for (const type of ['wheel', 'pointerdown', 'keydown']) addEventListener(type, () => { rolling = false; }, { once: true });
 }
 
 $('create').addEventListener('submit', async (event) => {
@@ -469,6 +519,7 @@ async function enter() {
   for (;;) {
     try { await open(); if (waited) $('toast').hidden = true; return true; } catch (error) {
       if (error.status === 403 || error.status === 404) {
+        if (error.status === 404 && await wrap()) return false;
         store.drop('pp-host');
         host = null;
         $('start').hidden = false;

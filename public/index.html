@@ -77,6 +77,12 @@
   <div class="pad bar push"><p id="l-rule" class="rule" role="status"></p><button class="main" id="l-add">Add another song</button></div>
 </section>
 
+<section id="recap" hidden>
+  <div class="place pad" style="gap:4px"><img class="icon" src="/icon.svg" alt="Pitch, Please" width="40" height="40"><p id="r-name" style="font-size:18px;font-weight:700;padding-right:52px"></p><h1>That's a wrap</h1><p id="r-count" style="font-size:17px;margin-top:6px"></p></div>
+  <ol class="songs" id="r-list"></ol>
+  <div class="pad bar push"><button class="main" id="r-save">Save the list</button><a class="button" href="/">Join another party</a></div>
+</section>
+
 </main>
 <div class="toast" id="toast" role="status" hidden></div>
 <script type="module" src="/guest.js"></script>

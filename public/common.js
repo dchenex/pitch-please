@@ -186,6 +186,30 @@ export function sung(history, coverOf) {
   }));
 }
 
+/** What was sung at a party that has ended, or null when there is nothing to show. */
+export async function recapOf(code) {
+  for (let tries = 0; tries < 4; tries++) {
+    try { return await api(`rooms/${code}/recap`); } catch (error) { if (error.status && error.status < 500) return null; }
+    await pause(1500);
+  }
+  return null;
+}
+
+/** Hands the list over: to the phone's share sheet where there is one (only on https), or else as a file. */
+export async function saveRecap({ name, songs, ended }) {
+  const day = new Date(ended).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  const title = name || 'Karaoke';
+  const text = [`${title}, ${day}`, '', ...songs.map((song, i) => `${i + 1}. ${[song.title, song.artist].filter(Boolean).join(', ')} (${song.singer})`), ''].join('\n');
+  if (navigator.share) {
+    try { return await navigator.share({ title, text }); } catch (error) { if (error.name === 'AbortError') return; }
+  }
+  const link = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })), download: `${title.replace(/[^\p{L}\p{N} -]/gu, '').trim() || 'Karaoke'} songs.txt` });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
 /** A song's picture. The address changes with the song's details, so a corrected title gets its own cover. */
 export const coverFor = (code, { id, videoId, title, artist }) => `/api/cover/${code}/${id}?${new URLSearchParams({ v: `${videoId} ${title} ${artist}` })}`;
 export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

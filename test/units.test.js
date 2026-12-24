@@ -194,6 +194,37 @@ test('the host can reorder, remove and undo; guests cannot', () => {
   for (const token of [guests[0].token, '', undefined]) assert.throws(() => rooms.host(code, token, { action: 'remove', id: a.id }), /Only the host/);
 });
 
+test('a party that ended leaves the list of what was sung, for two days', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'pp-')), 'rooms.json');
+  let now = 1000;
+  const rooms = new Rooms({ file, now: () => now });
+  const { code, hostToken } = rooms.create('NYE');
+  const guest = rooms.join(code, 'Ana');
+  const host = (action, id) => rooms.host(code, hostToken, { action, id });
+  for (let i = 0; i < 60; i++) {
+    rooms.submit(code, guest.token, { videoId: i === 58 ? 'bbbbbbbbbb1' : 'aaaaaaaaaa1', title: `Song ${i}`, artist: 'A' }, i ? '' : 'Ben');
+    const id = rooms.view(code).nextId;
+    host('start', id);
+    if (i < 58) host('finish', id);
+    if (i === 58) host('blocked', id);
+  } // the last one is still on stage
+  assert.equal(rooms.view(code).history.length, 50);
+  assert.throws(() => rooms.recap(code), { status: 404 }); // not while it runs
+  rooms.end(code, hostToken);
+  rooms.save();
+  for (const from of [rooms, new Rooms({ file, now: () => now })]) {
+    const { name, songs } = from.recap(code.toLowerCase());
+    assert.equal(name, 'NYE');
+    assert.deepEqual([songs.length, songs[0].title, songs[0].singer, songs[58].title], [59, 'Song 0', 'Ana and Ben', 'Song 59']);
+    assert.equal(songs[0].guestId, guest.id);
+    assert.equal(from.song(code, songs[0].id).title, 'Song 0');
+    assert.throws(() => from.view(code), { status: 404 });
+    assert.ok(!JSON.stringify(from.recap(code)).includes(guest.token));
+  }
+  now += 49 * 60 * 60 * 1000;
+  assert.throws(() => rooms.recap(code), { status: 404 });
+});
+
 test('only the host can end the party, and every screen hears about it', () => {
   const { rooms, code, guests } = party();
   const { code: other } = rooms.create('Other');
@@ -381,11 +412,15 @@ test('playlist matches survive when YouTube searches run out', async () => {
   await assert.rejects(library.search('brightside', {}), /used up/);
 });
 
-test('a wider search adds to the playlist matches and never replaces them', async () => {
-  const library = new Library({ youtube: new YouTube({ key: 'k', fetch: fakeYouTube().fetch }), channels: ['good'] });
-  const titles = async (room) => (await library.search('jolene', room)).songs.map((item) => item.title);
-  assert.deepEqual(await titles({}), ['Jolene', 'Mr. Brightside']);
-  assert.deepEqual(await titles({ failed: ['ccccccccccc'] }), ['Jolene']);
+test('a match in the playlists spends no YouTube search, unless the guest asks', async () => {
+  const { fetch, calls } = fakeYouTube();
+  const library = new Library({ youtube: new YouTube({ key: 'k', fetch }), channels: ['good'] });
+  const searches = () => calls.filter(({ path }) => path === 'search').length;
+  const near = await library.search('jolene', {});
+  assert.deepEqual([near.songs.map((song) => song.title), near.more, searches()], [['Jolene'], true, 0]);
+  const wide = await library.search('jolene', {}, true);
+  assert.deepEqual([wide.songs.map((song) => song.title), wide.more, searches()], [['Mr. Brightside'], false, 1]);
+  assert.deepEqual((await library.search('jolene', { failed: ['ccccccccccc'] }, true)).songs, []);
 });
 
 test('playlists leave out channels and videos that cannot be embedded', async () => {

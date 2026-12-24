@@ -117,6 +117,7 @@ test('a phone becomes the host remote once, and ends the party for everyone', as
   assert.equal((await call(`${room}/end`, { body: {} })).status, 403);
   assert.equal((await call(`${room}/end`, { token: host.hostToken, body: {} })).data.ended, true);
   assert.equal((await call(room)).status, 404);
+  assert.equal((await call(`${room}/recap`)).status, 404); // nobody sang
 });
 
 test('a guest browses, pastes a link, and looks after their own songs', async () => {
@@ -143,8 +144,13 @@ test('a guest browses, pastes a link, and looks after their own songs', async ()
   assert.equal((await call(`/api/cover/${host.code}?title=Jolene&artist=Dolly`)).status, 404);
   await call(`${room}/unplayable`, { token, body: { videoId: 'aaaaaaaaaa4' } });
   assert.equal((await call(`${room}/lookup?link=youtu.be/aaaaaaaaaa4`, { token })).status, 422);
+  await call(`${room}/host`, { token: host.hostToken, body: { action: 'start', id: view.queue[0].id } });
+  const sung = view.queue[0];
   ({ data: view } = await call(`${room}/leave`, { token, body: {} }));
   assert.equal(view.queue.length + view.lists.length, 0);
+  await call(`${room}/end`, { token: host.hostToken, body: {} });
+  assert.deepEqual((await call(`${room}/recap`)).data.songs.map((song) => song.title), [sung.title]);
+  assert.equal((await call(`/api/cover/${host.code}/${sung.id}`)).status, 200);
 });
 
 test('odd addresses get a plain answer', async () => {
