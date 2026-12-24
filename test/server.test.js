@@ -55,9 +55,42 @@ test('refuses strangers, bad codes, other sites and huge requests', async () => 
 
 test('serves the pages, a QR code, and what the YouTube player needs', async () => {
   const { data: host } = await call('/api/rooms', { body: {} });
-  for (const path of ['/', '/host', `/${host.code}`, '/app.css', '/guest.js', '/host.js', '/common.js', '/color.js', '/icon.svg', '/logo.svg', '/mark.svg', '/remote', '/remote.js', '/player', '/player.js', '/api/player']) assert.equal((await call(path)).status, 200, path);
+  for (const path of ['/', '/host', `/${host.code}`, '/app.css', '/guest.js', '/host.js', '/common.js', '/color.js', '/icon.svg', '/logo.svg', '/mark.svg', '/remote', '/remote.js', '/tv.js', '/player', '/player.js', '/api/player']) assert.equal((await call(path)).status, 200, path);
   const { response } = await call('/host');
   assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   assert.match((await call(`/api/rooms/${host.code}/qr.svg`)).response.headers.get('content-type'), /svg/);
   assert.equal((await call('/api/thumb/ccccccccccc')).status, 200);
+});
+
+test('hands out the TV app, and gives a TV a page of its own width', async () => {
+  for (const path of ['/tv', '/tv.apk']) {
+    const response = await fetch(base + path);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'application/vnd.android.package-archive');
+    assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0, 2).toString(), 'PK');
+  }
+  const page = async (agent) => (await fetch(`${base}/host`, { headers: { 'user-agent': agent } })).text();
+  assert.match(await page('Chrome PitchPleaseTV/1.0'), /content="width=1280"/);
+  assert.match(await page('Chrome'), /content="width=device-width, initial-scale=1"/);
+});
+
+test('behind Render, every guest has limits of their own', async () => {
+  const youtube = new YouTube({ key: 'k', fetch: fakeYouTube().fetch });
+  const online = createApp({ rooms: new Rooms(), youtube, library: new Library({ youtube, channels: ['good'] }), publicUrl: 'https://party.onrender.com' });
+  online.listen(0, '127.0.0.1');
+  await once(online, 'listening');
+  const create = async (ip) => {
+    const response = await fetch(`http://127.0.0.1:${online.address().port}/api/rooms`, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'x-forwarded-for': `${ip}, 10.0.0.1`, 'cf-connecting-ip': ip } });
+    return { status: response.status, data: await response.json() };
+  };
+  let made;
+  for (let i = 0; i < 30; i++) made = await create('1.1.1.1');
+  assert.equal(made.status, 201);
+  assert.equal((await create('1.1.1.1')).status, 429);
+  assert.equal((await create('2.2.2.2')).status, 201);
+  const { data: host } = made;
+  const info = await fetch(`http://127.0.0.1:${online.address().port}/api/rooms/${host.code}/host`, { headers: { authorization: `Bearer ${host.hostToken}` } });
+  assert.equal((await info.json()).joinUrl, `https://party.onrender.com/${host.code}`);
+  online.closeAllConnections();
+  online.close();
 });
