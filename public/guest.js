@@ -24,6 +24,7 @@ let before = {};
 let shown = null;
 let latest = 0;
 let shelves = null; // playlists from the karaoke channels, once they arrive
+let featured = []; // songs from the first one
 
 const listed = () => room.lists.filter((entry) => entry.guestId === me.id);
 const mine = () => room.queue.filter((entry) => entry.guestId === me.id);
@@ -133,28 +134,34 @@ function render() {
   ]);
   $('own').hidden = !listed().length;
   $('own-rule').textContent = `Only ${room.maxWaiting} of your songs can wait in the queue at a time. The next one here joins by itself when a spot opens.`;
-  glide($('own-list'))(listed().map((song) => waiting(song)));
+  const focus = document.activeElement?.dataset?.key; // moving a song makes new buttons
+  glide($('own-list'))(listed().map((song, i, all) => waiting(song, '', [i, all.length])));
+  if (focus) $('own-list').querySelector(`[data-key="${CSS.escape(focus)}"]:not(:disabled)`)?.focus({ preventScroll: true });
   sung(room.history, coverOf);
   show('line');
   if (fresh) $('line').querySelector('.fresh')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
-/** One song in the line. The guest's own can be taken off. */
-function waiting(song, tag) {
-  const list = room.lists.some((item) => item.id === song.id);
-  const own = song.guestId === me.id && song.id !== room.now?.id && !list;
+/** One song in the line, or on the guest's own list at `place`. Their own can be taken off, and moved within the list. */
+function waiting(song, tag, place) {
+  const own = song.guestId === me.id && song.id !== room.now?.id;
   const row = el('li', {},
     el('img', { className: 'art', src: coverOf(song), alt: '', onerror: (event) => event.target.classList.add('none') }),
     el('div', { className: 'words' }, el('b', {}, song.title), song.artist ? el('span', {}, song.artist) : null, el('small', {}, song.singer)),
     tag ? el('em', {}, tag) : null,
-    own ? leaving(song) : null);
-  row.classList.toggle('yours', song.guestId === me.id && !list);
+    place ? moving(song, ...place) : null,
+    own ? leaving(song, place ? 'your list' : 'the line') : null);
+  row.classList.toggle('yours', song.guestId === me.id && !place);
   row.classList.toggle('fresh', song.id === fresh);
   row.dataset.id = song.id;
   return row;
 }
-function leaving(song) {
-  const button = iconButton(ICONS.remove, `Take ${song.title} off the line`, false);
+function moving(song, i, length) {
+  const move = (icon, way, disabled, to) => iconButton(icon, `Move ${song.title} ${way}`, disabled, (event) => tap(event.currentTarget, () => call('arrange', { id: song.id, index: to })));
+  return el('div', { className: 'moves' }, move(ICONS.up, 'up', i === 0, i - 1), move(ICONS.down, 'down', i === length - 1, i + 1));
+}
+function leaving(song, from) {
+  const button = iconButton(ICONS.remove, `Take ${song.title} off ${from}`, false);
   confirmed(button, () => tap(button, () => { dropped.add(song.id); return call('leave', { id: song.id }); }));
   return button;
 }
@@ -230,6 +237,7 @@ async function browse(shelf) {
 async function loadShelves() {
   if (!me?.canSearch) return;
   shelves = await api(`rooms/${code}/playlists`, { token: me.token }).catch(() => []);
+  if (shelves.length) featured = await api(`rooms/${code}/playlists?id=${encodeURIComponent(shelves[0].id)}`, { token: me.token }).catch(() => []);
   if (!$('q').value && $('results').dataset.view === 'ideas') ideas();
 }
 
@@ -239,6 +247,7 @@ function ideas(message) {
   if (me?.canSearch && !shelves) return fill('ideas', bad, el('p', { className: 'wait' }, 'Getting song ideas...'));
   if (shelves?.length) {
     return fill('ideas', bad,
+      featured.length > 0 && [el('h2', { className: 'small' }, shelves[0].title), el('div', { className: 'strip' }, featured.slice(0, 12).map(cover))],
       el('h2', { className: 'small' }, 'YouTube playlist recommendations'),
       el('div', { className: 'tiles' }, shelves.map((shelf) =>
         el('button', { type: 'button', className: 'tile', onclick: () => browse(shelf) }, art(shelf.videoId, 'hq'), el('b', {}, shelf.title), el('span', {}, shelf.channel), el('span', {}, count(shelf.count))))),

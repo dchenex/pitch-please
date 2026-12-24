@@ -82,6 +82,25 @@ test("songs come off a guest's list as they sing, behind everyone who waited", (
   assert.deepEqual(view().lists, []);
 });
 
+test('guests can move and drop songs on their own list, and nobody else can', () => {
+  const { rooms, code, guests, view } = party(['Ana', 'Ben']);
+  const [ana, ben] = guests.map((guest) => guest.token);
+  for (const n of [2, 3, 4, 5, 6]) rooms.submit(code, ana, song(n));
+  for (const n of [7, 8, 9]) rooms.submit(code, ben, song(n));
+  const list = (at) => view().lists.filter((entry) => entry.guestId === guests[at].id).map((entry) => entry.title);
+  const id = (title) => view().lists.find((entry) => entry.title === title).id;
+  assert.deepEqual([list(0), list(1)], [['Song 4', 'Song 5', 'Song 6'], ['Song 8', 'Song 9']]);
+  rooms.arrange(code, ana, id('Song 6'), 0);
+  rooms.arrange(code, ana, id('Song 4'), 99);
+  rooms.arrange(code, ben, id('Song 6'), 1);
+  rooms.leave(code, ben, id('Song 6'));
+  assert.deepEqual([list(0), list(1)], [['Song 6', 'Song 5', 'Song 4'], ['Song 8', 'Song 9']]);
+  rooms.leave(code, ana, id('Song 5'));
+  assert.deepEqual(list(0), ['Song 6', 'Song 4']);
+  rooms.leave(code, ana, view().queue.at(-2).id); // the new first one takes the spot
+  assert.equal(view().queue.at(-1).title, 'Song 6');
+});
+
 test('undo works after a song from the list took the place, and a list has an end', () => {
   const { rooms, code, guests, host, view } = party(['Ana', 'Ben']);
   const ana = guests[0].token;
@@ -359,7 +378,7 @@ test('playlists leave out channels and videos that cannot be embedded', async ()
 });
 
 test("shows each channel's longest playlist, however far down YouTube lists it, and reads past the first 50 songs", async () => {
-  const sizes = { short: 6, blocked: 150, long: 120, middle: 30 };
+  const sizes = { short: 6, blocked: 150, big: 250, long: 700, middle: 30 };
   const names = Object.keys(sizes);
   const page = (all, q) => ({ items: all.slice(+(q.pageToken ?? 0), +(q.pageToken ?? 0) + 50), ...(all.length > +(q.pageToken ?? 0) + 50 ? { nextPageToken: String(+(q.pageToken ?? 0) + 50) } : {}) });
   const youtube = new YouTube({ key: 'k' });
@@ -372,8 +391,8 @@ test("shows each channel's longest playlist, however far down YouTube lists it, 
     return { items: ids.map((id) => ({ id, snippet: { title: `Band - Song ${id}` }, status: { embeddable: !id.startsWith('1') || id.endsWith('00') }, contentDetails: { duration: 'PT3M' } })) };
   };
   const library = new Library({ youtube, channels: ['c'] });
-  assert.deepEqual((await library.playlists({})).map((list) => [list.title, list.count]), [['long', 120]]); // the blocked one has only 2 that play
-  assert.equal((await library.playlist('long', {})).length, 120);
+  assert.deepEqual((await library.playlists({})).map((list) => [list.title, list.count]), [['long', 200]]); // the blocked one has only 2 that play
+  assert.equal((await library.playlist('long', {})).length, 200);
 });
 
 test('songs already in the playlists cost no search, until someone asks for more', async () => {

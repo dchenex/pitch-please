@@ -70,6 +70,12 @@ label { font-weight: 500; display: grid; gap: 6px; }
 .cover b { font-size: 24px; }
 .cover span { font-size: 18px; }
 #results h2.small { font-size: 19px; }
+.strip { display: flex; gap: 14px; margin: -8px -20px 0; padding: 8px 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 20px; scrollbar-width: none; }
+.strip::-webkit-scrollbar { display: none; }
+#results .strip .cover { flex: 0 0 calc(50% - 27px); margin: 0; align-self: start; scroll-snap-align: start; }
+.strip .cover img { border-radius: 12px; margin-bottom: 8px; }
+.strip .cover b { font-size: 17px; }
+.strip .cover span { font-size: 14px; }
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
 #results .tile { align-self: start; }
 .tile img { width: 100%; border-radius: 12px; margin-bottom: 8px; }
@@ -278,7 +284,12 @@ summary { cursor: pointer; color: var(--soft); padding: 10px 0; list-style-posit
 #results button:not(.line)::before, #results button:not(.line)::after { content: ''; position: absolute; z-index: -1; inset: -7px; border-radius: 18px; background: var(--logo); opacity: 0; pointer-events: none; }
 #results button:not(.line)::after { inset: -4px; border-radius: 15px; background: var(--paper); }
 #results button:is(:active, .pressed)::before, #results button:is(:active, .pressed)::after { opacity: 1; }
-#l-list li > button.asking { width: auto; padding: 0 14px; background: #C62828; color: #fff; font-size: 15px; white-space: nowrap; }
+/* On their own list, a guest's three buttons sit together, and the arrows make room for the question. */
+#own .moves button { background: var(--quiet); border-radius: 12px; }
+#own li { gap: 6px; }
+#own li .words { margin-left: 8px; }
+#own li:has(> .asking) .moves { display: none; }
+:is(#l-list, #own-list) li > button.asking { width: auto; padding: 0 14px; background: #C62828; color: #fff; font-size: 15px; white-space: nowrap; }
 #l-list li:has(> .asking) > em { display: none; }
 .guest .songs .art { align-self: flex-start; }
 .guest .songs .words { min-width: 0; }
