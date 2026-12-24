@@ -84,7 +84,7 @@ function render() {
   if (up) {
     $('u-title').textContent = entry.title;
     $('u-artist').textContent = entry.artist;
-    $('u-singer').textContent = `${entry.singer}, grab the mic. Your song starts when the host presses the button.`;
+    $('u-singer').textContent = `${entry.singer}, grab the mic. Your song is about to start.`;
     $('yield').hidden = !room.queue.some((other, i) => i > room.queue.indexOf(entry) && !other.blocked && other.guestId !== me.id);
     return show('up');
   }

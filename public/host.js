@@ -12,6 +12,11 @@ let canSearch = false;
 let fixing = null; // 'ask' or 'find' while the host deals with a video that won't play
 let fixId = null;
 let turn = 0;
+const COUNTDOWN = 10; // seconds the next singer gets to reach the microphone
+let started = false; // someone clicked start in this window, so later songs may start by themselves
+let held = false; // the host asked the countdown to wait
+let count = null; // { id, until } while counting down
+let pending = null; // the song the server is being asked to start
 let asked = null; // the song the skip button is about
 let starting = Promise.resolve(); // settles once the server knows which song is on
 
@@ -99,7 +104,7 @@ function text(id, value) {
 function render() {
   if (!room) return;
   const { now, queue, notice } = room;
-  if (playingId && now?.id !== playingId) stop();
+  if (playingId && playingId !== pending && now?.id !== playingId) stop();
   const live = Boolean(now) && now.id === playingId;
   if (fixing && (!live || now.id !== fixId)) fixing = null;
   const next = queue.find((song) => song.id === room.nextId);
@@ -128,7 +133,8 @@ function render() {
   text('p-artist', song?.artist);
   text('p-singer', now ? `Sung by ${now.singer}` : next ? `Sung by ${next.singer}` : 'Scan the code and pick a song.');
   $('play-next').hidden = !song;
-  $('play-next').textContent = now ? 'Play it from the top' : 'Start the song';
+  $('play-next').textContent = now ? 'Play it from the top' : started ? 'Start now' : 'Start the song';
+  countdown(next);
 
   $('party').classList.toggle('editing', editing);
   $('edit').textContent = editing ? 'Done' : 'Edit';
@@ -159,15 +165,40 @@ function render() {
   }
 }
 
+function start(song) {
+  removed = null;
+  held = false;
+  count = null;
+  pending = song.id;
+  const sent = room.now ? send('play', { id: song.id }) : send('start', { id: song.id });
+  // Load right away: browsers only allow sound that begins with a click. After the
+  // first click this player may go on by itself.
+  load(song).catch((error) => say(error.message));
+  starting = sent.catch(() => { if (playingId === song.id) stop(); }).then(() => { pending = null; render(); });
+}
 $('play-next').onclick = () => {
   const song = room.now ?? room.queue.find((item) => item.id === room.nextId);
   if (!song) return;
-  removed = null;
-  const sent = room.now ? send('play', { id: song.id }) : send('start', { id: song.id });
-  // Load right away: browsers only allow sound that begins with a click.
-  load(song).catch((error) => say(error.message));
-  starting = sent.catch(() => { if (playingId === song.id) stop(); render(); });
+  started = true;
+  start(song);
 };
+$('hold').onclick = () => { held = !held; count = null; render(); };
+
+/** Between songs: counts down for the next singer, and starts over if someone else is next. */
+function countdown(next) {
+  if (!started || held || pending || room.now || !next) count = null;
+  else if (count?.id !== next.id) count = { id: next.id, until: Date.now() + COUNTDOWN * 1000 };
+  $('p-count').hidden = !count;
+  if (count) $('p-count').textContent = `Starts in ${Math.max(1, Math.ceil((count.until - Date.now()) / 1000))}`;
+  $('hold').hidden = !started || Boolean(room.now) || !next;
+  $('hold').textContent = held ? 'Resume countdown' : 'Wait';
+}
+setInterval(() => {
+  if (!count) return;
+  const next = room.queue.find((item) => item.id === room.nextId);
+  if (next && next.id === count.id && Date.now() >= count.until) start(next);
+  else countdown(next);
+}, 200);
 $('toggle').onclick = () => { if (playerReady) room.playing ? player.pauseVideo() : player.playVideo(); };
 
 /* When a video won't play: another version, or on to the next singer */

@@ -35,7 +35,9 @@ first, which don't count toward that limit, and remembers every search for a day
 ## Good to know
 
 - To finish, click **Edit**, then **End the party**, then **Are you sure?** That ends it on every phone too.
-- The host has to click **Start the song**, because browsers block sound until someone clicks.
+- The host clicks **Start the song** once, because browsers block sound until someone clicks. After
+  that, each song starts by itself after a 10-second countdown. **Wait** stops the countdown.
+  Refreshing the host screen means one more click.
 - YouTube doesn't let every video play on other sites. The app leaves out the ones
   YouTube marks, skips any that still fail, and keeps the singer's place while they pick another.
 - If a video is stuck or is the wrong one, click **Edit**, then **Video won't play**. **Find a
