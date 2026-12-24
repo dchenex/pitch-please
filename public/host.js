@@ -5,6 +5,7 @@ let host = store.get('pp-host');
 let room = null;
 let editing = false;
 let removed = null;
+let back = null; // the song Undo is bringing back
 let playingId = null; // the song this window's player has loaded
 let player = null;
 let playerReady = false;
@@ -132,7 +133,13 @@ const row = (id, ...parts) => {
   item.dataset.id = id;
   return item;
 };
-const move = (path, name, disabled, work) => iconButton(path, name, disabled, () => quiet(work()));
+/** A button of a song. One with nothing to do can still be selected, so a remote or keyboard stays in its column. */
+const move = (path, name, key, idle, work) => {
+  const button = iconButton(path, name, false, () => idle || quiet(work()));
+  button.dataset.key = key;
+  if (idle) button.setAttribute('aria-disabled', 'true');
+  return button;
+};
 
 function text(id, value) {
   $(id).textContent = value ?? '';
@@ -188,7 +195,8 @@ function render() {
   $('end').hidden = !editing;
   $('phone').hidden = !editing;
   if (!editing) unpair();
-  const focus = document.activeElement?.dataset?.key;
+  const picked = document.activeElement?.closest?.('#queue .moves button');
+  const focus = picked && { key: picked.dataset.key, column: [...picked.parentElement.children].indexOf(picked), row: [...$('queue').querySelectorAll('li:not([inert]) .moves')].indexOf(picked.parentElement) };
   const rows = queue.map((item, i) => row(item.id,
     sleeve(item),
     el('div', { className: 'words', title: [item.title, item.artist, item.singer].filter(Boolean).join(', ') }, el('b', {}, item.title),
@@ -196,9 +204,9 @@ function render() {
         ? el('small', {}, [item.singer, item.artist].filter(Boolean).join(' · '))
         : el('span', {}, item.artist)),
     editing ? el('div', { className: 'moves' },
-      move(ICONS.up, `Move ${item.title} up`, i === 0, () => send('move', { id: item.id, index: i - 1 })),
-      move(ICONS.down, `Move ${item.title} down`, i === queue.length - 1, () => send('move', { id: item.id, index: i + 1 })),
-      move(ICONS.remove, `Remove ${item.title}`, false, async () => { await send('remove', { id: item.id }); removed = item; render(); })
+      move(ICONS.up, `Move ${item.title} up`, `${item.id} up`, i === 0, () => send('move', { id: item.id, index: i - 1 })),
+      move(ICONS.down, `Move ${item.title} down`, `${item.id} down`, i === queue.length - 1, () => send('move', { id: item.id, index: i + 1 })),
+      move(ICONS.remove, `Remove ${item.title}`, `${item.id} remove`, false, async () => { await send('remove', { id: item.id }); removed = item; render(); })
     ) : null
   ));
   if (!queue.length) rows.push(row('empty', el('div', { style: 'font-size:20px' }, 'Scan to add the first song.')));
@@ -208,7 +216,12 @@ function render() {
     if (showing !== null) appear(...(bar ? $('now').children : []), ...(shown ? [] : $('panel').children));
     showing = about;
   }
-  if (focus) document.querySelector(`[data-key="${CSS.escape(focus)}"]:not(:disabled)`)?.focus();
+  if (focus) { // stays with its song, or on the one that took its place
+    const lists = [...$('queue').querySelectorAll('li:not([inert]) .moves')];
+    ($('queue').querySelector(`li:not([inert]) [data-key="${CSS.escape(focus.key)}"]`) ?? lists[Math.min(focus.row, lists.length - 1)]?.children[focus.column] ?? $('edit')).focus();
+  }
+  const again = back && $('queue').querySelector(`[data-key="${CSS.escape(back)} remove"]`);
+  if (again) { back = null; if (document.activeElement === $('edit')) again.focus(); }
   $('undo').hidden = !removed;
   if (removed) $('undo-text').textContent = `Removed ${removed.title}`;
 }
@@ -394,7 +407,14 @@ $('edit').onclick = () => {
   $('party').classList.add('closing');
   closing = setTimeout(flip, 140);
 };
-$('undo-button').onclick = () => { const { id } = removed; removed = null; quiet(send('undo', { id })); render(); };
+$('undo-button').onclick = () => {
+  const { id } = removed;
+  removed = null;
+  back = id;
+  quiet(send('undo', { id }));
+  $('edit').focus(); // the button goes away. The selection moves on to the song once it is back
+  render();
+};
 const resetSkip = confirmed($('finish'), () => room.now && quiet(send('finish', { id: room.now.id })));
 confirmed($('end'), () => api(`rooms/${host.code}/end`, { token: host.hostToken, body: {} }).then(leave, (error) => {
   if (error.status === 404) leave(); else say(error.message);
