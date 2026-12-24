@@ -81,14 +81,10 @@ function render() {
   }
   if (picking === 'confirm') return show('confirm');
   if (picking === 'find' || !entry) return show('find');
-  if (up && entry.ready) {
-    stage(entry, 'It starts when the host presses the button.');
-    return show('onstage');
-  }
   if (up) {
     $('u-title').textContent = entry.title;
     $('u-artist').textContent = entry.artist;
-    $('u-singer').textContent = `${entry.singer}, grab the mic.`;
+    $('u-singer').textContent = `${entry.singer}, grab the mic. Your song starts when the host presses the button.`;
     $('yield').hidden = !room.queue.some((other, i) => i > room.queue.indexOf(entry) && !other.blocked && other.guestId !== me.id);
     return show('up');
   }
@@ -295,7 +291,6 @@ $('submit').onclick = () => tap($('submit'), async () => {
   return view;
 }, (message) => problem($('confirm-bad'), message));
 $('leave').onclick = () => tap($('leave'), () => { for (const song of mine()) dropped.add(song.id); return call('leave'); });
-$('coming').onclick = () => tap($('coming'), () => call('ready'));
 $('yield').onclick = () => tap($('yield'), () => call('yield'));
 
 async function begin() {

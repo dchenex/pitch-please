@@ -124,7 +124,7 @@ function render() {
   text('p-title', song ? song.title : 'The stage is open');
   $('p-title').classList.toggle('long', (song?.title.length ?? 0) > 24);
   text('p-artist', song?.artist);
-  text('p-singer', now ? `Sung by ${now.singer}` : next ? `Sung by ${next.singer}${next.ready ? ', on the way' : ''}` : 'Scan the code and pick a song.');
+  text('p-singer', now ? `Sung by ${now.singer}` : next ? `Sung by ${next.singer}` : 'Scan the code and pick a song.');
   $('play-next').hidden = !song;
   $('play-next').textContent = now ? 'Play it from the top' : 'Start the song';
 
