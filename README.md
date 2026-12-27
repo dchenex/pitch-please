@@ -3,6 +3,9 @@
 A karaoke queue for parties. The big screen plays karaoke videos from YouTube on a TV or laptop.
 Guests scan a code, pick a song in their phone's browser and get in line. They install nothing and need no account.
 
+**Live site:** [join a party](https://pitch-please-k8z4.onrender.com) or [open the big screen](https://pitch-please-k8z4.onrender.com/host).
+It can take about a minute to wake up.
+
 - **Guests** search or browse karaoke playlists, paste YouTube links, sing alone or with someone, and see their place in line.
 - **The big screen** shows the video, who is up next and the code to join. It counts down and starts each song by itself.
 - **The host** can reorder, skip and remove songs, on the big screen or from a phone.
