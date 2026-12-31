@@ -1,5 +1,15 @@
 # Pitch, Please (beta)
 
+<p align="center">
+  <img src="docs/screenshots/big-screen.jpg" width="820" alt="The big screen: the next song with a Start now button, the line beside it, and the code to join">
+</p>
+<p align="center">
+  <img src="docs/screenshots/guest-phone.jpg" width="270" alt="A guest's phone: Maya is 3rd in line, with everyone's songs below">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/host-phone.jpg" width="270" alt="The host's phone: start the next song, and move or remove songs in the line">
+</p>
+<p align="center"><em>The big screen between songs, a guest's phone, and the host's phone.</em></p>
+
 A karaoke queue for parties. The big screen plays karaoke videos from YouTube on a TV or laptop.
 Guests scan a code, pick a song in their phone's browser and get in line. They install nothing and need no account.
 
